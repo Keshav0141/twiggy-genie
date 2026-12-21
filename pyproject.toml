@@ -1,0 +1,24 @@
+[project]
+name = "twiggy-genie"
+version = "0.1.0"
+description = "Twiggy Genie: food ordering over MCP - commerce API, MCP server and Genie agent"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.168.3",
+    "mcp>=2.4.0",
+    "psycopg[binary]>=3.3.10",
+    "python-dotenv>=1.2.4",
+    "sqlalchemy>=2",
+    "uvicorn[standard]>=0.58.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+pythonpath = ["."]
