@@ -14,5 +14,9 @@ services:
         value: openai/gpt-oss-120b
       - key: GROQ_API_KEY
         sync: false
+      - key: LLM_FALLBACK_PROVIDER   # used while Groq is rate-limited or down
+        value: gemini
+      - key: GEMINI_API_KEY
+        sync: false
       - key: SIM_STAGE_SECONDS
         value: "30"

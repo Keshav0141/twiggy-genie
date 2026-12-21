@@ -80,7 +80,7 @@ Interactive docs at `/docs`. Main endpoints: `POST /api/auth/signup`, `POST /api
 ## Tests and evals
 
 ```bash
-uv run pytest                                   # 91 tests: guardrails, API, confirmation flow, lifecycle, agent gate
+uv run pytest                                   # 95 tests: guardrails, API, confirmation flow, lifecycle, agent gate
 TEST_DATABASE_URL=postgresql://... uv run pytest # same suite on Postgres (CI runs both)
 uv run python scripts/mcp_smoke.py http://localhost:8000   # official MCP client against a running server
 
@@ -89,7 +89,7 @@ uv run python eval/run_evals.py --base-url https://<host> --limit 25
 uv run python eval/run_evals.py --merge --ids 21,22,23   # add a batch to the earlier results
 ```
 
-Groq's free tier allows 100 requests a day per model, and one intent takes about three model calls. So the suite runs in batches: with `--merge`, each run keeps the earlier results and replaces only the intents it ran. If the provider's quota runs out mid-run, the script stops without scoring that intent, since a quota error says nothing about the agent.
+Groq's free tier allows 100 requests a day per model, and one intent takes about three model calls. So the suite runs in batches: with `--merge`, each run keeps the earlier results and replaces only the intents it ran. If the provider's quota runs out mid-run, the script stops without scoring that intent, since a quota error says nothing about the agent. The backup model is off during evals so the numbers come from one model; `--allow-fallback` turns it on, and the results then list every model that answered.
 
 The eval script creates a fresh user per intent with its profile, sends the request to Genie, replies "yes" where the expectation involves confirming, and scores the outcome from the API. There's no LLM judge, so the scoring is deterministic. It reports task success, constraint violations, average tool calls, latency and cost, and writes `eval/results/RESULTS.md` and `latest.json`.
 
@@ -117,12 +117,12 @@ _Not run yet: this needs an LLM key. Paste the table from `eval/results/RESULTS.
 
 ## Configuration
 
-See [.env.example](.env.example). Production settings: `DATABASE_URL` (Postgres), `LLM_PROVIDER` plus that provider's key, optionally `LLM_MODEL`. `ENFORCE_OPEN_HOURS=true` also enforces `open_hours`; it is off by default, and [ARCHITECTURE.md](ARCHITECTURE.md#trade-offs) explains why.
+See [.env.example](.env.example). Production settings: `DATABASE_URL` (Postgres), `LLM_PROVIDER` plus that provider's key, optionally `LLM_MODEL`, and `LLM_FALLBACK_PROVIDER` plus its key for a backup model. `ENFORCE_OPEN_HOURS=true` also enforces `open_hours`; it is off by default, and [ARCHITECTURE.md](ARCHITECTURE.md#trade-offs) explains why.
 
 ## Deploy
 
 1. Create a free Postgres database (Neon or Supabase) and copy its connection string.
-2. On Render: *New → Blueprint* and pick this repo (`render.yaml`). Set `DATABASE_URL` and `GROQ_API_KEY`. Any Docker host works the same way. The free Groq tier (100 requests a day per model, so roughly 30 Genie conversations) is fine for a demo but tight for graders; a paid tier or another provider is a one-variable change.
+2. On Render: *New → Blueprint* and pick this repo (`render.yaml`). Set `DATABASE_URL`, `GROQ_API_KEY` and `GEMINI_API_KEY`. Any Docker host works the same way. Groq's free tier allows 100 requests a day per model (roughly 30 Genie conversations), so Gemini is configured as a backup: when Groq is rate-limited or down, Genie switches to it for a minute and back.
 3. Set the repository variable `LIVE_URL` to the app URL. The `Keep alive` workflow then pings it every 10 minutes, so free-tier sleep never hits a grader.
 
 ## AI usage log
@@ -131,7 +131,7 @@ AI tools were used while building this project. The repository history shows wha
 
 | Area | How AI was used | How it was checked |
 |---|---|---|
-| Project scaffold, SQLAlchemy models, REST routes | An AI coding assistant drafted code to my design (Python/FastAPI stack, data model, confirmation-id flow) | 91 automated tests; manual API runs |
+| Project scaffold, SQLAlchemy models, REST routes | An AI coding assistant drafted code to my design (Python/FastAPI stack, data model, confirmation-id flow) | 95 automated tests; manual API runs |
 | MCP server | Assistant read the installed MCP SDK v2 source (API differs from v1: `MCPServer`, `ctx.headers`) and wrote the tools | Official MCP client smoke test; CI tools/list check |
 | Guardrails and Genie's policy layer | Rules designed together; assistant wrote first drafts and tests | Unit tests per rule, scripted-LLM agent tests; one bug found by tests (a stale preview could be confirmed after a blocked edit) and fixed |
 | Web UI | Assistant drafted the plain JS/CSS client | Checked in a browser: login, streaming, trace, preview, order tracking |

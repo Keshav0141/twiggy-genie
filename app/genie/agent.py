@@ -197,6 +197,8 @@ class GenieTurn:
                     yield ev
 
         self.metrics["latency_ms"] = round((time.perf_counter() - started) * 1000)
+        if self.metrics["llm_calls"]:  # which model answered (the backup, if the main one was down)
+            self.metrics["model"] = getattr(getattr(self.llm, "last_used", self.llm), "model", None)
         self.metrics["cost_usd"] = round(cost_usd(self.metrics["input_tokens"], self.metrics["output_tokens"]), 6)
         yield {"type": "message_end", "text": "".join(reply_parts)}
         yield {"type": "done", "metrics": self.metrics, "pending": self.state.get("pending")}
@@ -244,9 +246,7 @@ class GenieTurn:
             ambiguity=("\nTHIS REQUEST IS TOO VAGUE TO ACT ON: ask one short clarifying question (what dish, "
                        "cuisine or mood?) and do not call tools." if ambiguous else ""),
         )
-        # Gemini's OpenAI-compatible endpoint is pickier about type unions, so it gets plain types.
-        nullable = getattr(self.llm, "provider", "") != "gemini"
-        tools = to_llm_tools(mcp.tools, exclude=LLM_HIDDEN_TOOLS, nullable=nullable)
+        tools = to_llm_tools(mcp.tools, exclude=LLM_HIDDEN_TOOLS)  # the LLM adapts them per provider
         turn_msgs: list[dict] = [{"role": "user", "content": user_text}]
         final_text = closing = ""
 
@@ -272,7 +272,8 @@ class GenieTurn:
                 "role": "assistant",
                 "content": result.text or "",
                 "tool_calls": [{"id": tc.id, "type": "function",
-                                "function": {"name": tc.name, "arguments": json.dumps(tc.arguments)}}
+                                "function": {"name": tc.name, "arguments": json.dumps(tc.arguments)},
+                                **({"extra_content": tc.extra_content} if getattr(tc, "extra_content", None) else {})}
                                for tc in result.tool_calls],
             })
             for tc in result.tool_calls:

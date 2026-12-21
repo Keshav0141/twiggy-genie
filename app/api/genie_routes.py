@@ -17,7 +17,7 @@ from app.api.deps import current_user
 from app.db import session_scope
 from app.errors import NotFound
 from app.genie.agent import GenieTurn
-from app.genie.llm import PROVIDERS, ChatLLM, OpenAICompatLLM
+from app.genie.llm import PROVIDERS, ChatLLM, build_llm
 from app.models import GenieSession, User
 from app.services import orders as order_svc
 from app.services.users import bearer_from_header
@@ -28,7 +28,7 @@ log = logging.getLogger("twiggy.genie")
 
 @lru_cache(maxsize=1)
 def _default_llm() -> ChatLLM:
-    return OpenAICompatLLM()
+    return build_llm()
 
 
 def get_llm() -> ChatLLM:
@@ -75,6 +75,7 @@ def genie_status():
         "llm_configured": bool(os.getenv(key_env) or os.getenv("LLM_API_KEY")),
         "provider": provider,
         "model": os.getenv("LLM_MODEL") or PROVIDERS.get(provider, ("", "", "?"))[2],
+        "fallback_provider": (os.getenv("LLM_FALLBACK_PROVIDER") or "").strip().lower() or None,
     }
 
 

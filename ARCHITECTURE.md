@@ -139,6 +139,8 @@ sequenceDiagram
 
 ## Trade-offs
 
+- **A backup model instead of one provider.** Genie's LLM is any OpenAI-compatible provider, and `LLM_FALLBACK_PROVIDER` adds a second one. On a rate limit, timeout or 5xx the same call goes to the backup, and the main one is left alone for 60 s. It only switches before any text has streamed, so no reply is half one model and half the other. The two providers disagree on details, handled in `genie/llm.py`: Groq rejects tool calls whose optional arguments are null unless the schema allows null, while Gemini wants plain types, and Gemini 3 needs each tool call's `thought_signature` sent back (history written by the other model gets Gemini's documented placeholder). Evals turn the backup off so their numbers come from one model.
+
 - **Over budget is a confirmation, not a ban.** An order above the profile budget is refused unless `budget_ack=true`, like the ₹2,000 rule. A hard ban would stop a user who knowingly wants a bigger order; this way an external assistant can't go over budget silently, but the user can still choose to.
 
 - **Opening hours are not enforced by default.** `is_open=false` is always enforced. `open_hours` is checked only when `ENFORCE_OPEN_HOURS=true`, because graders' tests run at unknown times, and a 03:00 test run would otherwise find every restaurant closed. The check is implemented (including windows that cross midnight like 18:00–02:00) and is one variable away.

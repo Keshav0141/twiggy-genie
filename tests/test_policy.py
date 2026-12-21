@@ -85,3 +85,74 @@ def test_optional_tool_args_accept_null_for_strict_providers():
     assert out["sort"] == {"type": ["string", "null"], "enum": ["eta", "price", None]}
     assert out["query"] == {"type": "string"}
     assert _simplify_schema(schema, nullable=False)["properties"]["cuisine"] == {"type": "string"}
+
+
+# --- LLM fallback ---------------------------------------------------------------------------
+
+import anyio  # noqa: E402
+import httpx  # noqa: E402
+import openai  # noqa: E402
+
+from app.genie.llm import FallbackLLM, LLMEvent, LLMResult, strip_nullable  # noqa: E402
+
+
+class _FakeLLM:
+    def __init__(self, model, fail=None, text="hi", fail_after_text=False):
+        self.model, self.fail, self.text, self.fail_after_text, self.calls = model, fail, text, fail_after_text, 0
+
+    async def stream(self, messages, tools, allow_tools):
+        self.calls += 1
+        if self.fail and not self.fail_after_text:
+            raise self.fail
+        yield LLMEvent(text=self.text)
+        if self.fail:
+            raise self.fail
+        yield LLMEvent(result=LLMResult(text=self.text))
+
+
+def _rate_limit():
+    req = httpx.Request("POST", "https://example.invalid")
+    return openai.RateLimitError("rate limited", response=httpx.Response(429, request=req), body=None)
+
+
+async def _collect(llm):
+    return "".join([ev.text async for ev in llm.stream([], [], True)])
+
+
+def test_fallback_on_rate_limit_then_cooldown():
+    main, backup = _FakeLLM("groq-model", fail=_rate_limit()), _FakeLLM("gemini-model", text="from backup")
+    llm = FallbackLLM(main, backup)
+    assert anyio.run(_collect, llm) == "from backup" and llm.last_used is backup
+    anyio.run(_collect, llm)
+    assert main.calls == 1 and backup.calls == 2  # cooling down: main not asked again
+
+
+def test_no_fallback_for_other_errors_or_after_text():
+    llm = FallbackLLM(_FakeLLM("a", fail=ValueError("bad request")), _FakeLLM("b"))
+    with pytest.raises(ValueError):
+        anyio.run(_collect, llm)
+    llm = FallbackLLM(_FakeLLM("a", fail=_rate_limit(), fail_after_text=True), _FakeLLM("b"))
+    with pytest.raises(openai.RateLimitError):  # half a reply already went out
+        anyio.run(_collect, llm)
+
+
+def test_strip_nullable_for_gemini():
+    tools = [{"type": "function", "function": {"parameters": {"properties": {
+        "cuisine": {"type": ["string", "null"]}, "sort": {"type": ["string", "null"], "enum": ["eta", None]}}}}}]
+    props = strip_nullable(tools)[0]["function"]["parameters"]["properties"]
+    assert props == {"cuisine": {"type": "string"}, "sort": {"type": "string", "enum": ["eta"]}}
+
+
+def test_history_fits_each_provider():
+    from app.genie.llm import GEMINI_FOREIGN_SIGNATURE, _fit_history
+
+    sig = {"google": {"thought_signature": "abc"}}
+    msgs = [{"role": "user", "content": "hi"},
+            {"role": "assistant", "content": "", "tool_calls": [
+                {"id": "1", "type": "function", "function": {"name": "a", "arguments": "{}"}, "extra_content": sig},
+                {"id": "2", "type": "function", "function": {"name": "b", "arguments": "{}"}}]}]
+    groq = _fit_history(msgs, "groq")[1]["tool_calls"]
+    assert all("extra_content" not in c for c in groq)  # Gemini-only field never reaches Groq
+    gem = _fit_history(msgs, "gemini")[1]["tool_calls"]
+    assert gem[0]["extra_content"] == sig and gem[1]["extra_content"] == GEMINI_FOREIGN_SIGNATURE
+    assert "extra_content" in msgs[1]["tool_calls"][0]  # input not mutated

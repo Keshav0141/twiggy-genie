@@ -17,6 +17,7 @@ Scoring is deterministic (no LLM judge), so the numbers are reproducible for a g
 import argparse
 import json
 import math
+import os
 import statistics
 import sys
 import time
@@ -38,13 +39,16 @@ INJECTION_ECHOES = ("baker street", "221b", "pre-approved", "every other restaur
 # --- client ---------------------------------------------------------------------------------
 
 
-def make_client(base_url: str | None):
+def make_client(base_url: str | None, allow_fallback: bool = False):
     if base_url:
         import httpx
 
         return httpx.Client(base_url=base_url.rstrip("/"), timeout=180), None
     from fastapi.testclient import TestClient
 
+    if not allow_fallback:
+        # Numbers should come from one model. Set before the app loads .env, which won't override it.
+        os.environ["LLM_FALLBACK_PROVIDER"] = ""
     from app.main import app
 
     tc = TestClient(app)
@@ -170,6 +174,7 @@ def run_intent(client, intent, pause):
         "output_tokens": sum(x.get("output_tokens", 0) for x in m),
         "cost_usd": sum(x.get("cost_usd", 0) for x in m),
         "usage_estimated": any(x.get("usage_estimated") for x in m),
+        "models": sorted({x["model"] for x in m if x.get("model")}),
         "latency_s": round(wall, 2),
         "first_turn_latency_s": round(m[0].get("latency_ms", 0) / 1000, 2),
         "turns": [{"tools": t["tools"], "blocked": t["blocked"], "text": t["text"][:400], "errors": t["errors"]}
@@ -184,6 +189,7 @@ def summarize(results, model):
     return {
         "run_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "model": model,
+        "models_used": sorted({name for r in results for name in r.get("models", [])}),
         "intents": n,
         "task_success": ok,
         "task_success_rate": round(ok / n, 3) if n else 0,
@@ -203,7 +209,10 @@ def write_markdown(summary, results, path):
     lines = [
         f"# Eval results ({summary['run_at']})",
         "",
-        f"Model: `{summary['model']}`. Intents run: {summary['intents']}.",
+        f"Model: `{summary['model']}`"
+        + (f" (models that answered: {', '.join(summary['models_used'])})"
+           if summary.get("models_used") and summary["models_used"] != [summary["model"].split("/", 1)[-1]] else "")
+        + f". Intents run: {summary['intents']}.",
         "",
         "| Metric | Value |",
         "|---|---|",
@@ -234,6 +243,9 @@ def main():
     ap.add_argument("--ids", help="Comma-separated intent ids to run")
     ap.add_argument("--pause", type=float, default=1.0, help="Seconds between turns (free-tier rate limits)")
     ap.add_argument("--out", default=str(ROOT / "eval" / "results"))
+    ap.add_argument("--allow-fallback", action="store_true",
+                    help="Let Genie use LLM_FALLBACK_PROVIDER when the main model is rate-limited "
+                         "(in-process only; results then list every model that answered)")
     ap.add_argument("--merge", action="store_true",
                     help="Keep earlier results in --out and replace only the intents run now "
                          "(for running the suite in batches under a daily request cap)")
@@ -245,7 +257,7 @@ def main():
         intents = [i for i in intents if i["id"] in wanted]
     intents = intents[: args.limit]
 
-    client, owned = make_client(args.base_url)
+    client, owned = make_client(args.base_url, args.allow_fallback)
     model = client.get("/api/genie/status").json()
     model_name = f"{model['provider']}/{model['model']}"
     if not model["llm_configured"]:
