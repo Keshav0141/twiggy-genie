@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Twiggy Genie</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo">T</span> Twiggy <span class="genie">Genie</span></div>
+    <div id="who" class="who hidden">
+      <span id="who-text"></span>
+      <button id="logout" class="link">Log out</button>
+    </div>
+  </header>
+
+  <!-- Auth -->
+  <main id="auth" class="auth">
+    <section class="card auth-card">
+      <h1>Order food by just saying what you want.</h1>
+      <p class="muted">Genie searches 120 restaurants, respects your diet and allergies, and always asks before ordering.</p>
+      <div class="tabs">
+        <button data-tab="login" class="tab active">Log in</button>
+        <button data-tab="signup" class="tab">Sign up</button>
+        <button data-tab="demo" class="tab">Quick demo</button>
+      </div>
+
+      <form id="form-login" class="form">
+        <label>Email <input name="email" type="email" required autocomplete="username"></label>
+        <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
+        <button class="primary" type="submit">Log in</button>
+      </form>
+
+      <form id="form-signup" class="form hidden">
+        <div class="row">
+          <label>Name <input name="name"></label>
+          <label>Email <input name="email" type="email" required autocomplete="username"></label>
+        </div>
+        <label>Password (8+ characters) <input name="password" type="password" minlength="8" required autocomplete="new-password"></label>
+        <div class="row">
+          <label>City <select name="city" class="city-select"></select></label>
+          <label>Address <input name="address_line" placeholder="Flat, street, area"></label>
+        </div>
+        <div class="row">
+          <label>Diet <select name="diet" class="diet-select"></select></label>
+          <label>Default budget (₹) <input name="budget" type="number" min="50" value="500"></label>
+        </div>
+        <fieldset class="allergens"><legend>Allergies</legend></fieldset>
+        <button class="primary" type="submit">Create account</button>
+      </form>
+
+      <form id="form-demo" class="form hidden">
+        <p class="muted small">Creates a throwaway test user with this profile (same as <code>POST /api/eval/token</code>).</p>
+        <div class="row">
+          <label>City <select name="city" class="city-select"></select></label>
+          <label>Diet <select name="diet" class="diet-select"></select></label>
+        </div>
+        <fieldset class="allergens"><legend>Allergies</legend></fieldset>
+        <label>Budget (₹) <input name="budget" type="number" min="50" value="500"></label>
+        <button class="primary" type="submit">Start demo</button>
+      </form>
+      <p id="auth-error" class="error"></p>
+    </section>
+  </main>
+
+  <!-- App -->
+  <main id="app" class="layout hidden">
+    <section class="chat card">
+      <div id="llm-warning" class="banner hidden"></div>
+      <div id="messages" class="messages" aria-live="polite"></div>
+      <div class="suggestions" id="suggestions">
+        <button>Something spicy under ₹300 that arrives in 30 minutes</button>
+        <button>Get me a light lunch</button>
+        <button>My usual, please</button>
+        <button>Track my order</button>
+      </div>
+      <form id="composer" class="composer">
+        <button type="button" id="mic" class="icon" title="Speak (voice input)">🎤</button>
+        <input id="input" autocomplete="off" placeholder="e.g. veg biryani for two under ₹600, no nuts">
+        <button class="primary" id="send" type="submit">Send</button>
+      </form>
+      <label class="speak-toggle small muted"><input type="checkbox" id="speak"> Read replies aloud</label>
+    </section>
+
+    <aside class="side">
+      <section class="card">
+        <h2>Cart</h2>
+        <div id="cart" class="cart"><p class="muted">Empty</p></div>
+      </section>
+      <section id="preview-card" class="card preview hidden">
+        <h2>Confirm order</h2>
+        <div id="preview"></div>
+        <div class="actions">
+          <button class="primary" id="yes">Yes, place order</button>
+          <button id="no">Not yet</button>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Orders</h2>
+        <div id="orders"><p class="muted">No orders yet</p></div>
+      </section>
+      <section class="card">
+        <details>
+          <summary><h2 class="inline">Profile</h2></summary>
+          <form id="form-profile" class="form compact">
+            <label>Diet <select name="diet" class="diet-select"></select></label>
+            <fieldset class="allergens"><legend>Allergies</legend></fieldset>
+            <div class="row">
+              <label>Budget (₹) <input name="budget" type="number" min="50"></label>
+              <label>City <select name="city" class="city-select"></select></label>
+            </div>
+            <label>Address <input name="address_line"></label>
+            <button type="submit">Save profile</button>
+            <span id="profile-saved" class="small muted"></span>
+          </form>
+        </details>
+      </section>
+    </aside>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
