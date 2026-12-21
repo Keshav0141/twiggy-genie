@@ -1,0 +1,15 @@
+# Free hosting tiers sleep when idle; ping the live app so graders never hit a cold start.
+# Set the repository variable LIVE_URL (Settings > Secrets and variables > Actions > Variables).
+name: Keep alive
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    if: ${{ vars.LIVE_URL != '' }}
+    steps:
+      - run: curl -fsS --max-time 60 "${{ vars.LIVE_URL }}/api/health"

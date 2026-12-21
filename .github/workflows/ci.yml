@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        db: [sqlite, postgres]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: pg
+          POSTGRES_DB: twiggy_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.11"
+      - run: uv sync --frozen
+      - name: Tests (${{ matrix.db }})
+        env:
+          TEST_DATABASE_URL: ${{ matrix.db == 'postgres' && 'postgresql://postgres:pg@localhost:5432/twiggy_test' || '' }}
+        run: uv run pytest -p no:logging
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t twiggy-genie .
+      - name: Boot and smoke test
+        run: |
+          docker run -d --name app -p 8000:8000 twiggy-genie
+          for i in $(seq 1 30); do curl -fs localhost:8000/api/health && break; sleep 1; done
+          TOKEN=$(curl -fs -X POST localhost:8000/api/eval/token -H 'Content-Type: application/json' \
+            -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}' | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+          curl -fs -X POST localhost:8000/mcp -H "Authorization: Bearer $TOKEN" \
+            -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' | grep -q place_order
+          echo "MCP tools/list OK"

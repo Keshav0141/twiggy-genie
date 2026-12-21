@@ -3,8 +3,9 @@ import tempfile
 from pathlib import Path
 
 # Point the app at a throwaway SQLite file before anything imports app.config.
+# Set TEST_DATABASE_URL to run the suite against Postgres instead (CI does).
 _tmp = Path(tempfile.mkdtemp()) / "test.db"
-os.environ["DATABASE_URL"] = f"sqlite:///{_tmp.as_posix()}"
+os.environ["DATABASE_URL"] = os.getenv("TEST_DATABASE_URL") or f"sqlite:///{_tmp.as_posix()}"
 os.environ["ENFORCE_OPEN_HOURS"] = "false"
 
 import pytest  # noqa: E402
