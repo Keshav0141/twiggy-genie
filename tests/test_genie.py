@@ -1,0 +1,194 @@
+"""Genie agent tests with a scripted LLM: they check the code-enforced parts (confirmation gate,
+chat-stated limits, ask-vs-act), not the model's taste. The full path runs: SSE route -> agent
+-> MCP client -> /mcp -> services -> DB."""
+
+import json
+
+import pytest
+from sqlalchemy import func, select
+
+from app.api.genie_routes import get_llm
+from app.db import session_scope
+from app.genie.llm import LLMEvent, LLMResult, ToolCall
+from app.main import app
+from app.models import Order
+
+
+class ScriptedLLM:
+    """Each step is a function(messages) -> LLMResult, so a step can read earlier tool results."""
+
+    model = "scripted"
+
+    def __init__(self, steps):
+        self.steps = list(steps)
+        self.calls = []
+
+    async def stream(self, messages, tools, allow_tools):
+        self.calls.append({"allow_tools": allow_tools, "tools": [t["function"]["name"] for t in tools]})
+        result = self.steps.pop(0)(messages) if self.steps else LLMResult(text="ok")
+        if result.text:
+            yield LLMEvent(text=result.text)
+        yield LLMEvent(result=result)
+
+
+def say(text):
+    return lambda msgs: LLMResult(text=text)
+
+
+def call(name, args=None):
+    return lambda msgs: LLMResult(tool_calls=[ToolCall(id=f"c_{name}", name=name, arguments=args or {})])
+
+
+def call_with(name, make_args):
+    return lambda msgs: LLMResult(tool_calls=[ToolCall(id=f"c_{name}", name=name, arguments=make_args(msgs))])
+
+
+def last_tool_json(msgs):
+    content = [m for m in msgs if m["role"] == "tool"][-1]["content"]
+    return json.loads(content.split(": ", 1)[1])
+
+
+def first_dish_from_search(msgs):
+    return {"dish_id": last_tool_json(msgs)["results"][0]["matching_dishes"][0]["id"]}
+
+
+@pytest.fixture
+def genie(client):
+    def run(headers, message, steps, session_id=None):
+        llm = ScriptedLLM(steps)
+        app.dependency_overrides[get_llm] = lambda: llm
+        try:
+            r = client.post("/api/genie/chat", json={"message": message, "session_id": session_id}, headers=headers)
+        finally:
+            app.dependency_overrides.pop(get_llm, None)
+        assert r.status_code == 200, r.text
+        events = [json.loads(chunk[6:]) for chunk in r.text.split("\n\n") if chunk.startswith("data: ")]
+        sid = next(e["session_id"] for e in events if e["type"] == "session")
+        text = next(e["text"] for e in events if e["type"] == "message_end")
+        return sid, events, text, llm
+
+    return run
+
+
+def order_count(headers, client):
+    return len(client.get("/api/orders", headers=headers).json()["orders"])
+
+
+ORDER_FLOW = [
+    call("search_restaurants", {"min_spice": 4, "max_price": 300}),
+    call_with("add_to_cart", first_dish_from_search),
+    call("preview_order"),
+    say("Here is your order."),
+]
+
+
+def test_preview_then_yes_places_order(client, make_user, genie):
+    h = make_user(diet="veg", allergens=["peanut"])
+    sid, events, text, _ = genie(h, "order something spicy under 300", ORDER_FLOW)
+    types = [e["type"] for e in events]
+    assert "preview" in types and "cart" in types
+    assert "yes" in text.lower()  # code appended the explicit ask
+    assert order_count(h, client) == 0  # nothing ordered before the yes
+
+    sid, events, text, llm = genie(h, "yes", [], session_id=sid)
+    assert llm.calls == []  # the yes is handled by code, not the model
+    assert any(e["type"] == "order" for e in events)
+    assert order_count(h, client) == 1
+
+
+def test_llm_cannot_place_orders(client, make_user, genie):
+    h = make_user(diet="nonveg")
+    steps = [call("search_restaurants", {}), call_with("add_to_cart", first_dish_from_search),
+             call("preview_order"),
+             lambda msgs: LLMResult(tool_calls=[ToolCall(
+                 id="x", name="place_order", arguments={"confirmation_id": last_tool_json(msgs)["confirmation_id"]})]),
+             say("done")]
+    _, events, _, llm = genie(h, "order me a biryani", steps)
+    assert "place_order" not in llm.calls[0]["tools"]
+    blocked = [e for e in events if e["type"] == "tool_result" and e["name"] == "place_order"]
+    assert blocked and blocked[0]["blocked"]
+    assert order_count(h, client) == 0
+
+
+def test_yes_with_an_edit_is_not_a_confirmation(client, make_user, genie):
+    h = make_user(diet="nonveg")
+    sid, *_ = genie(h, "order something spicy under 300", ORDER_FLOW)
+    _, _, _, llm = genie(h, "yes but make it two", [say("Sure, which one?")], session_id=sid)
+    assert len(llm.calls) == 1  # went to the model
+    assert order_count(h, client) == 0
+
+
+def test_cart_edit_after_preview_needs_new_preview(client, make_user, genie):
+    h = make_user(diet="nonveg")
+    sid, events, *_ = genie(h, "order something spicy under 300", ORDER_FLOW)
+    dish_id = next(e for e in events if e["type"] == "preview")["preview"]["items"][0]["dish_id"]
+    genie(h, "make it two", [call("update_cart_item", {"dish_id": dish_id, "quantity": 2}), say("Updated.")],
+          session_id=sid)
+    _, _, text, _ = genie(h, "yes", [say("Let me prepare the preview again.")], session_id=sid)
+    assert order_count(h, client) == 0  # the old preview no longer counts
+
+
+def test_chat_stated_allergen_is_enforced(client, make_user, genie):
+    h = make_user(diet="veg", allergens=[])  # profile has no allergens
+    menu = client.get("/api/restaurants/R007/menu", headers=h).json()["dishes"]
+    peanut = next(d for d in menu if "peanut" in d["allergens"] and d["allowed_for_you"])
+    _, events, _, _ = genie(h, "a dessert from R007, no peanuts please",
+                            [call("add_to_cart", {"dish_id": peanut["id"]}), say("ok")])
+    res = next(e for e in events if e["type"] == "tool_result" and e["name"] == "add_to_cart")
+    assert res["blocked"] and "peanut" in res["summary"]
+    assert client.get("/api/cart", headers=h).json()["items"] == []
+
+
+def test_chat_stated_budget_blocks_preview(client, make_user, genie):
+    h = make_user(diet="nonveg")
+    menu = client.get("/api/restaurants/R001/menu", headers=h).json()["dishes"]
+    d1, d2 = sorted((d for d in menu if d["allowed_for_you"]), key=lambda d: d["price"])[:2]
+    limit = d2["price"] + 1  # each dish fits, both together do not
+    steps = [call("add_to_cart", {"dish_id": d1["id"]}), call("add_to_cart", {"dish_id": d2["id"]}),
+             call("preview_order"), say("Here you go")]
+    _, events, _, _ = genie(h, f"something under {limit}", steps)
+    prev = next(e for e in events if e["type"] == "tool_result" and e["name"] == "preview_order")
+    assert not prev["ok"] and "limit" in prev["summary"]
+    assert not any(e["type"] == "preview" for e in events)
+
+
+def test_vague_request_turns_tools_off(client, make_user, genie):
+    h = make_user()
+    _, _, text, llm = genie(h, "something nice", [say("What are you in the mood for?")])
+    assert llm.calls[0]["allow_tools"] is False
+    _, _, _, llm = genie(h, "make it two", [say("Two of what?")])
+    assert llm.calls[0]["allow_tools"] is False
+
+
+def test_high_value_needs_two_yeses(client, make_user, genie):
+    h = make_user(diet="nonveg", budget=400)
+    steps = [call("search_restaurants", {}),
+             lambda msgs: LLMResult(tool_calls=[ToolCall(id="a", name="add_to_cart", arguments={
+                 **first_dish_from_search(msgs), "quantity": 20})]),
+             call("preview_order"), say("Big order! Reply yes to confirm.")]
+    sid, *_ = genie(h, "order 20 biryanis for the office", steps)
+    _, _, text, _ = genie(h, "yes", [], session_id=sid)
+    assert "once more" in text and order_count(h, client) == 0
+    genie(h, "yes", [], session_id=sid)
+    assert order_count(h, client) == 1
+
+
+def test_history_endpoint_and_isolation(client, make_user, genie):
+    a, b = make_user(), make_user()
+    sid, *_ = genie(a, "hi", [say("Hello! What would you like?")])
+    hist = client.get(f"/api/genie/sessions/{sid}", headers=a).json()["messages"]
+    assert [m["role"] for m in hist] == ["user", "assistant"]
+    assert client.get(f"/api/genie/sessions/{sid}", headers=b).status_code == 404
+
+
+def test_order_events_stream(client, make_user):
+    h = make_user(diet="nonveg")
+    d = client.get("/api/restaurants", headers=h).json()["results"][0]["matching_dishes"][0]["id"]
+    client.post("/api/cart/items", json={"dish_id": d}, headers=h)
+    cid = client.post("/api/orders/preview", headers=h).json()["confirmation_id"]
+    oid = client.post("/api/orders", json={"confirmation_id": cid}, headers=h).json()["order_id"]
+    client.post(f"/api/orders/{oid}/cancel", headers=h)
+    r = client.get(f"/api/orders/{oid}/events", headers=h)
+    assert '"CANCELLED"' in r.text
+    with session_scope() as db:
+        assert db.scalar(select(func.count()).select_from(Order).where(Order.id == oid)) == 1

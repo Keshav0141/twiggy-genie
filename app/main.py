@@ -6,6 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.api.genie_routes import router as genie_router
 from app.api.routes import router
 from app.errors import TwiggyError
 from app.mcp_server import build_mcp_app, mcp
@@ -46,5 +47,6 @@ def health():
 
 
 app.include_router(router)
+app.include_router(genie_router)
 # Last, so /api routes match first; the MCP app answers /mcp.
 app.mount("/", mcp_app)

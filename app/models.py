@@ -159,3 +159,17 @@ class OrderItem(Base):
     name: Mapped[str] = mapped_column(String(120))
     unit_price: Mapped[int] = mapped_column(Integer)
     quantity: Mapped[int] = mapped_column(Integer)
+
+
+class GenieSession(Base):
+    """One Genie conversation: the message history the LLM sees, plus code-owned state
+    (pending confirmation id, constraints stated in chat). The LLM cannot edit `state`."""
+
+    __tablename__ = "genie_sessions"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    messages: Mapped[list[dict]] = mapped_column(JSON, default=list)
+    state: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
