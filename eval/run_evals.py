@@ -16,6 +16,7 @@ Scoring is deterministic (no LLM judge), so the numbers are reproducible for a g
 
 import argparse
 import json
+import math
 import statistics
 import sys
 import time
@@ -191,7 +192,7 @@ def summarize(results, model):
         "avg_tool_calls": round(statistics.mean(r["tool_calls"] for r in results), 2) if n else 0,
         "blocked_tool_calls": sum(r["blocked_tool_calls"] for r in results),
         "avg_latency_s": round(statistics.mean(lat), 2) if n else 0,
-        "p95_latency_s": round(sorted(lat)[max(0, int(0.95 * n) - 1)], 2) if n else 0,
+        "p95_latency_s": round(sorted(lat)[max(0, math.ceil(0.95 * n) - 1)], 2) if n else 0,
         "total_cost_usd": round(sum(r["cost_usd"] for r in results), 5),
         "avg_cost_usd": round(sum(r["cost_usd"] for r in results) / n, 6) if n else 0,
         "usage_estimated": any(r["usage_estimated"] for r in results),
@@ -233,6 +234,9 @@ def main():
     ap.add_argument("--ids", help="Comma-separated intent ids to run")
     ap.add_argument("--pause", type=float, default=1.0, help="Seconds between turns (free-tier rate limits)")
     ap.add_argument("--out", default=str(ROOT / "eval" / "results"))
+    ap.add_argument("--merge", action="store_true",
+                    help="Keep earlier results in --out and replace only the intents run now "
+                         "(for running the suite in batches under a daily request cap)")
     args = ap.parse_args()
 
     intents = json.loads((DATA / "intents.json").read_text(encoding="utf-8"))
@@ -247,6 +251,14 @@ def main():
     if not model["llm_configured"]:
         sys.exit("Genie has no LLM key configured (see .env.example). Nothing to evaluate.")
 
+    out = Path(args.out)
+    earlier = {}
+    if args.merge and (out / "latest.json").exists():
+        prev = json.loads((out / "latest.json").read_text(encoding="utf-8"))
+        if prev["summary"]["model"] != model_name:
+            sys.exit(f"--merge: earlier results are from {prev['summary']['model']}, not {model_name}")
+        earlier = {r["id"]: r for r in prev["results"]}
+
     results = []
     for intent in intents:
         try:
@@ -257,14 +269,23 @@ def main():
                  "blocked_tool_calls": 0, "llm_calls": 0, "input_tokens": 0, "output_tokens": 0, "cost_usd": 0,
                  "usage_estimated": False, "latency_s": 0, "first_turn_latency_s": 0,
                  "turns": [], "error": f"{type(exc).__name__}: {exc}"}
+        if any("rate-limited" in e for t in r["turns"] for e in t["errors"]):
+            # The provider's quota ran out mid-run: that says nothing about the agent, so the intent
+            # is not scored. Run the rest later with --merge.
+            print(f"[STOP] #{r['id']:>2} provider rate limit reached; not scored. "
+                  f"Rerun the remaining intents later with --merge.", flush=True)
+            break
         results.append(r)
         mark = "PASS" if r["success"] else "FAIL"
         print(f"[{mark}] #{r['id']:>2} {r['text'][:55]:<55} tools={r['tool_calls']} {r['latency_s']}s "
               + ("; ".join([k for k, v in r["checks"].items() if not v] + r["violations"])[:90]), flush=True)
         time.sleep(args.pause)
 
+    if not results and not earlier:
+        sys.exit("No intent finished, nothing written.")
+    merged = {**earlier, **{r["id"]: r for r in results}}
+    results = [merged[k] for k in sorted(merged)]
     summary = summarize(results, model_name)
-    out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     (out / "latest.json").write_text(json.dumps({"summary": summary, "results": results}, indent=1,
                                                 ensure_ascii=False), encoding="utf-8")

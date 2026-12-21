@@ -111,6 +111,10 @@ class PreviewOut(BaseModel):
     deliver_to: str
     budget: int
     over_budget: bool
+    requires_budget_ack: bool = Field(
+        description="true when total is above the user's budget: place_order then needs budget_ack=true, "
+        "which must only be sent after the user agrees to go over their budget"
+    )
     requires_high_value_ack: bool = Field(
         description="true when total is above the high-value limit: place_order then needs high_value_ack=true, "
         "which must only be sent after the user confirms the amount a second time"
@@ -208,6 +212,7 @@ class UpdateCartItemIn(BaseModel):
 class PlaceOrderIn(BaseModel):
     confirmation_id: str
     high_value_ack: bool = False
+    budget_ack: bool = False
 
 
 class CancelIn(BaseModel):

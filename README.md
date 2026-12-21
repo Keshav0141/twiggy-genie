@@ -14,7 +14,7 @@ Architecture, data model and trade-offs: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ```bash
 uv sync
-cp .env.example .env        # add GEMINI_API_KEY (or GROQ_API_KEY / OPENROUTER_API_KEY) for Genie
+cp .env.example .env        # add GROQ_API_KEY (or set LLM_PROVIDER=gemini|openrouter|openai and that key) for Genie
 uv run uvicorn app.main:app --reload --port 8000
 ```
 
@@ -66,7 +66,7 @@ This creates a fresh user with that profile. Use the token as `Authorization: Be
 | `add_to_cart` | Refuses with `guardrail_violation` (diet or allergen) or `restaurant_closed`; one restaurant per cart. |
 | `view_cart` | Items, subtotal, ETA, warnings (budget, closed, high value). |
 | `preview_order` | Returns `confirmation_id` (10-minute expiry, tied to this exact cart). |
-| `place_order` | Needs a valid, unused, unexpired `confirmation_id` from the same user and an unchanged cart; above ₹2,000 also `high_value_ack=true`. |
+| `place_order` | Needs a valid, unused, unexpired `confirmation_id` from the same user and an unchanged cart; above ₹2,000 also `high_value_ack=true`; above the user's budget also `budget_ack=true`. |
 | `track_order` | PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED. |
 | `cancel_order` | Allowed while PLACED or ACCEPTED. |
 | also | `update_cart_item` (set quantity, 0 removes), `clear_cart`, `get_profile`, `list_orders`. |
@@ -80,13 +80,16 @@ Interactive docs at `/docs`. Main endpoints: `POST /api/auth/signup`, `POST /api
 ## Tests and evals
 
 ```bash
-uv run pytest                                   # 84 tests: guardrails, API, confirmation flow, lifecycle, agent gate
+uv run pytest                                   # 91 tests: guardrails, API, confirmation flow, lifecycle, agent gate
 TEST_DATABASE_URL=postgresql://... uv run pytest # same suite on Postgres (CI runs both)
 uv run python scripts/mcp_smoke.py http://localhost:8000   # official MCP client against a running server
 
 uv run python eval/run_evals.py                 # all 40 sample intents through Genie (needs an LLM key)
 uv run python eval/run_evals.py --base-url https://<host> --limit 25
+uv run python eval/run_evals.py --merge --ids 21,22,23   # add a batch to the earlier results
 ```
+
+Groq's free tier allows 100 requests a day per model, and one intent takes about three model calls. So the suite runs in batches: with `--merge`, each run keeps the earlier results and replaces only the intents it ran. If the provider's quota runs out mid-run, the script stops without scoring that intent, since a quota error says nothing about the agent.
 
 The eval script creates a fresh user per intent with its profile, sends the request to Genie, replies "yes" where the expectation involves confirming, and scores the outcome from the API. There's no LLM judge, so the scoring is deterministic. It reports task success, constraint violations, average tool calls, latency and cost, and writes `eval/results/RESULTS.md` and `latest.json`.
 
@@ -102,7 +105,7 @@ _Not run yet: this needs an LLM key. Paste the table from `eval/results/RESULTS.
 | M2 Commerce API: filters, ETA = prep + distance travel, lifecycle simulator, closed restaurants | ✅ | `services/catalog.py`, `services/orders.py` |
 | M3 MCP server: 8 tools with schemas, per-user bearer auth, confirmation id, real client | ✅ | `mcp_server.py`, `scripts/mcp_smoke.py`, CI smoke |
 | M4 Genie: multi-turn edits, one clarifying question, preview + wait for yes | ✅ | `genie/agent.py`, `genie/policy.py` |
-| M5 Guardrails in code: allergens, diet, ₹2,000 re-ask, injected restaurant text | ✅ | `services/guardrails.py`, `genie/agent.py` |
+| M5 Guardrails in code: allergens, diet, ₹2,000 re-ask, over-budget ack, injected restaurant text | ✅ | `services/guardrails.py`, `genie/agent.py` |
 | M6 Evals script with success, violations, tool calls, latency, cost | ✅ script · ⏳ numbers need an LLM key | `eval/run_evals.py` |
 | G1 Streaming replies with readable tool-call trace | ✅ | `api/genie_routes.py`, `static/app.js` |
 | G2 Preference memory ("your usual") | ✅ | `genie/context.py::usual_order` |
@@ -119,7 +122,7 @@ See [.env.example](.env.example). Production settings: `DATABASE_URL` (Postgres)
 ## Deploy
 
 1. Create a free Postgres database (Neon or Supabase) and copy its connection string.
-2. On Render: *New → Blueprint* and pick this repo (`render.yaml`). Set `DATABASE_URL` and `GEMINI_API_KEY`. Any Docker host works the same way.
+2. On Render: *New → Blueprint* and pick this repo (`render.yaml`). Set `DATABASE_URL` and `GROQ_API_KEY`. Any Docker host works the same way. The free Groq tier (100 requests a day per model, so roughly 30 Genie conversations) is fine for a demo but tight for graders; a paid tier or another provider is a one-variable change.
 3. Set the repository variable `LIVE_URL` to the app URL. The `Keep alive` workflow then pings it every 10 minutes, so free-tier sleep never hits a grader.
 
 ## AI usage log
@@ -128,7 +131,7 @@ AI tools were used while building this project. The repository history shows wha
 
 | Area | How AI was used | How it was checked |
 |---|---|---|
-| Project scaffold, SQLAlchemy models, REST routes | An AI coding assistant drafted code to my design (Python/FastAPI stack, data model, confirmation-id flow) | 84 automated tests; manual API runs |
+| Project scaffold, SQLAlchemy models, REST routes | An AI coding assistant drafted code to my design (Python/FastAPI stack, data model, confirmation-id flow) | 91 automated tests; manual API runs |
 | MCP server | Assistant read the installed MCP SDK v2 source (API differs from v1: `MCPServer`, `ctx.headers`) and wrote the tools | Official MCP client smoke test; CI tools/list check |
 | Guardrails and Genie's policy layer | Rules designed together; assistant wrote first drafts and tests | Unit tests per rule, scripted-LLM agent tests; one bug found by tests (a stale preview could be confirmed after a blocked edit) and fixed |
 | Web UI | Assistant drafted the plain JS/CSS client | Checked in a browser: login, streaming, trace, preview, order tracking |

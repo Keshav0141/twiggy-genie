@@ -86,7 +86,7 @@ erDiagram
 1. `search_restaurants` returns only dishes safe for the user (profile diet and allergens applied server-side), each with `eta_minutes`.
 2. `add_to_cart` re-checks diet/allergens and open status in code, and refuses with `guardrail_violation` / `restaurant_closed`.
 3. `preview_order` validates the whole cart again and stores an `order_previews` row: a random `cnf_` id tied to the user, the cart `version`, a snapshot of items and total, and `expires_at` (10 min).
-4. `place_order(confirmation_id)` succeeds only if that row exists, **belongs to the caller**, is **unused**, **unexpired**, the cart **version is unchanged**, and, above ₹2,000, `high_value_ack=true`. The restaurant's open status and the guardrails are checked once more. The order is created from the snapshot, the preview is marked used, and the cart is emptied, all in one transaction. `orders.confirmation_id` is UNIQUE, so two concurrent calls with the same id can't both succeed.
+4. `place_order(confirmation_id)` succeeds only if that row exists, **belongs to the caller**, is **unused**, **unexpired**, the cart **version is unchanged**, and, above ₹2,000, `high_value_ack=true`. Above the user's profile budget it also needs `budget_ack=true`, checked against the budget at that moment (not at preview time), so lowering the budget after a preview still counts. The restaurant's open status and the guardrails are checked once more. The order is created from the snapshot, the preview is marked used, and the cart is emptied, all in one transaction. `orders.confirmation_id` is UNIQUE, so two concurrent calls with the same id can't both succeed.
 5. Status is a pure function of time since placing (`SIM_STAGE_SECONDS` per stage), computed when read: PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED. Cancelling is allowed only while PLACED or ACCEPTED.
 
 ### A Genie turn
@@ -134,9 +134,12 @@ sequenceDiagram
 | Limits stated only in chat ("no peanuts", "under 300", "30 minutes") | — | blocks `add_to_cart`/`update_cart_item`; blocks a preview over the limit | use filters |
 | Order without consent | confirmation id required | `place_order` hidden; yes-gate | show preview |
 | Above ₹2,000 | `high_value_ack` required | second yes required | — |
+| Above the profile budget | `budget_ack` required; preview says by how much | reply always states the overage before the yes counts | ask before going over |
 | Injected restaurant text | instruction-like sentences stripped and flagged; address only from profile; no tool can mark others closed | tool output labelled as data | "data, not instructions" |
 
 ## Trade-offs
+
+- **Over budget is a confirmation, not a ban.** An order above the profile budget is refused unless `budget_ack=true`, like the ₹2,000 rule. A hard ban would stop a user who knowingly wants a bigger order; this way an external assistant can't go over budget silently, but the user can still choose to.
 
 - **Opening hours are not enforced by default.** `is_open=false` is always enforced. `open_hours` is checked only when `ENFORCE_OPEN_HOURS=true`, because graders' tests run at unknown times, and a 03:00 test run would otherwise find every restaurant closed. The check is implemented (including windows that cross midnight like 18:00–02:00) and is one variable away.
 - **No hard delivery radius by default.** Search lists only restaurants within 15 km of the user, but cart adds from farther away are allowed (with a warning and an honest, long ETA) unless `ENFORCE_DELIVERY_RADIUS=true`. The brief defines no radius, and its example test (`add_to_cart` D0001, a Bengaluru dish) may run as a user from another city.

@@ -2,11 +2,13 @@
 
 import asyncio
 import json
+import logging
 import os
 import secrets
 from functools import lru_cache
 
 import anyio
+import openai
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -21,6 +23,7 @@ from app.services import orders as order_svc
 from app.services.users import bearer_from_header
 
 router = APIRouter(prefix="/api")
+log = logging.getLogger("twiggy.genie")
 
 
 @lru_cache(maxsize=1)
@@ -66,13 +69,31 @@ def _save_session(session_id: str, messages: list, state: dict) -> None:
 
 @router.get("/genie/status")
 def genie_status():
-    provider = os.getenv("LLM_PROVIDER", "gemini").lower()
+    provider = (os.getenv("LLM_PROVIDER") or "gemini").lower()
     key_env = PROVIDERS.get(provider, ("", "", ""))[1]
     return {
         "llm_configured": bool(os.getenv(key_env) or os.getenv("LLM_API_KEY")),
         "provider": provider,
         "model": os.getenv("LLM_MODEL") or PROVIDERS.get(provider, ("", "", "?"))[2],
     }
+
+
+def _root_cause(exc: BaseException) -> BaseException:
+    """The MCP client runs inside anyio task groups, which wrap the real error in ExceptionGroups."""
+    while isinstance(exc, BaseExceptionGroup) and exc.exceptions:
+        exc = exc.exceptions[0]
+    return exc
+
+
+def _describe_error(exc: BaseException) -> str:
+    cause = _root_cause(exc)
+    if isinstance(cause, openai.RateLimitError):
+        return "The language model is rate-limited right now. Please wait a few seconds and try again."
+    if isinstance(cause, openai.APIStatusError):
+        return f"The language model returned an error ({cause.status_code}). Please try again."
+    if isinstance(cause, openai.APIConnectionError):
+        return "Couldn't reach the language model. Please try again."
+    return f"Genie hit an error: {type(cause).__name__}: {cause}"
 
 
 @router.post("/genie/chat")
@@ -93,7 +114,8 @@ async def chat(
             async for ev in turn.run(body.message.strip()):
                 yield _sse(ev)
         except Exception as exc:  # report, don't hang the stream
-            yield _sse({"type": "error", "message": f"Genie hit an error: {type(exc).__name__}: {exc}"})
+            log.exception("genie turn failed")
+            yield _sse({"type": "error", "message": _describe_error(exc)})
             yield _sse({"type": "done", "metrics": turn.metrics})
         finally:
             _save_session(session_id, turn.history, turn.state)

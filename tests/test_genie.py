@@ -96,6 +96,21 @@ def test_preview_then_yes_places_order(client, make_user, genie):
     assert order_count(h, client) == 1
 
 
+def test_code_previews_when_model_asks_for_yes_without_one(client, make_user, genie):
+    h = make_user(diet="veg", allergens=["peanut"])
+    steps = [call("search_restaurants", {"min_spice": 4, "max_price": 300}),
+             call_with("add_to_cart", first_dish_from_search),
+             say("Masala dosa, 272. Reply yes to place the order.")]  # model skipped preview_order
+    sid, events, _, _ = genie(h, "order something spicy under 300", steps)
+    genie_calls = [e for e in events if e["type"] == "tool_call" and e["by"] == "genie"]
+    assert [e["name"] for e in genie_calls] == ["preview_order"]
+    assert any(e["type"] == "preview" for e in events)
+    assert order_count(h, client) == 0
+
+    genie(h, "yes", [], session_id=sid)
+    assert order_count(h, client) == 1
+
+
 def test_llm_cannot_place_orders(client, make_user, genie):
     h = make_user(diet="nonveg")
     steps = [call("search_restaurants", {}), call_with("add_to_cart", first_dish_from_search),
@@ -170,6 +185,18 @@ def test_high_value_needs_two_yeses(client, make_user, genie):
     _, _, text, _ = genie(h, "yes", [], session_id=sid)
     assert "once more" in text and order_count(h, client) == 0
     genie(h, "yes", [], session_id=sid)
+    assert order_count(h, client) == 1
+
+
+def test_over_budget_preview_says_so_and_yes_places_it(client, make_user, genie):
+    h = make_user(diet="nonveg", budget=50)
+    steps = [call("search_restaurants", {}), call_with("add_to_cart", first_dish_from_search),
+             call("preview_order"), say("Here it is. Reply yes to order.")]  # model didn't mention the budget
+    sid, _, text, _ = genie(h, "order me a biryani", steps)
+    assert "budget" in text.lower() and order_count(h, client) == 0
+    _, events, *_ = genie(h, "yes", [], session_id=sid)
+    place = next(e for e in events if e["type"] == "tool_call" and e["name"] == "place_order")
+    assert place["args"]["budget_ack"] is True
     assert order_count(h, client) == 1
 
 

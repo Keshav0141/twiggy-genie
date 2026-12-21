@@ -69,8 +69,12 @@ def preview_order(db: Session, user: User) -> PreviewOut:
             f"This is above ₹{config.HIGH_VALUE_THRESHOLD}: confirm the amount with the user a second time "
             "and pass high_value_ack=true. "
         )
-    if view.subtotal > user.budget:
-        message += f"Note: above the user's budget of ₹{user.budget}. "
+    over_budget = view.subtotal > user.budget
+    if over_budget:
+        message += (
+            f"This is ₹{view.subtotal - user.budget} over the user's budget of ₹{user.budget}: tell the user, and "
+            "pass budget_ack=true only if they agree to go over it. "
+        )
     message += "Show this to the user and place the order only after they say yes."
     return PreviewOut(
         confirmation_id=preview.id,
@@ -83,7 +87,8 @@ def preview_order(db: Session, user: User) -> PreviewOut:
         eta_minutes=view.eta_minutes,
         deliver_to=delivery_address(user),
         budget=user.budget,
-        over_budget=view.subtotal > user.budget,
+        over_budget=over_budget,
+        requires_budget_ack=over_budget,
         requires_high_value_ack=high_value,
         message=message,
     )
@@ -92,7 +97,9 @@ def preview_order(db: Session, user: User) -> PreviewOut:
 # --- Place ---------------------------------------------------------------------------------
 
 
-def place_order(db: Session, user: User, confirmation_id: str, high_value_ack: bool = False) -> OrderOut:
+def place_order(
+    db: Session, user: User, confirmation_id: str, high_value_ack: bool = False, budget_ack: bool = False
+) -> OrderOut:
     preview = db.scalar(
         select(OrderPreview).where(OrderPreview.id == (confirmation_id or "").strip()).with_for_update()
     )
@@ -114,6 +121,14 @@ def place_order(db: Session, user: User, confirmation_id: str, high_value_ack: b
             f"Total ₹{preview.total} is above ₹{config.HIGH_VALUE_THRESHOLD}. Ask the user to confirm this amount "
             "again, then call place_order with high_value_ack=true.",
             reason="high_value_ack_required",
+        )
+
+    # Budget is checked against the profile now, not at preview time, in case the user lowered it.
+    if preview.total > user.budget and not budget_ack:
+        raise ConfirmationInvalid(
+            f"Total ₹{preview.total} is above the user's budget of ₹{user.budget}. Ask the user whether to go over "
+            "their budget; only if they agree, call place_order with budget_ack=true.",
+            reason="budget_ack_required",
         )
 
     # Re-check at the last moment: the restaurant may have closed, the profile may have changed.

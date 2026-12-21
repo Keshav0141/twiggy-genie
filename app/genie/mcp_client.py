@@ -61,27 +61,35 @@ async def connect(token: str, asgi_app=None):
         await http.aclose()
 
 
-def _simplify_schema(schema: Any) -> Any:
-    """Make Pydantic JSON schemas palatable to every provider's function-calling: drop titles,
-    turn Optional[X] (anyOf X|null) into X."""
+def _simplify_schema(schema: Any, nullable: bool = True) -> Any:
+    """Make Pydantic JSON schemas palatable to every provider's function-calling: drop titles and
+    defaults, and flatten Optional[X] (anyOf X|null). With nullable, the result still accepts null
+    (type [X, "null"]): models often send null for an unused optional argument, and providers that
+    validate tool calls against the schema (Groq) reject the whole call if null isn't allowed."""
     if isinstance(schema, dict):
         if "anyOf" in schema:
             options = [o for o in schema["anyOf"] if o.get("type") != "null"]
+            had_null = len(options) < len(schema["anyOf"])
             if len(options) == 1:
                 merged = {**{k: v for k, v in schema.items() if k != "anyOf"}, **options[0]}
-                return _simplify_schema(merged)
-        return {k: _simplify_schema(v) for k, v in schema.items() if k not in {"title", "default"}}
+                merged = _simplify_schema(merged, nullable)
+                if had_null and nullable and isinstance(merged.get("type"), str):
+                    merged["type"] = [merged["type"], "null"]
+                    if "enum" in merged:
+                        merged["enum"] = [*merged["enum"], None]
+                return merged
+        return {k: _simplify_schema(v, nullable) for k, v in schema.items() if k not in {"title", "default"}}
     if isinstance(schema, list):
-        return [_simplify_schema(s) for s in schema]
+        return [_simplify_schema(s, nullable) for s in schema]
     return schema
 
 
-def to_llm_tools(tools: list[Any], exclude: set[str]) -> list[dict]:
+def to_llm_tools(tools: list[Any], exclude: set[str], nullable: bool = True) -> list[dict]:
     out = []
     for t in tools:
         if t.name in exclude:
             continue
-        params = _simplify_schema(t.input_schema or {"type": "object", "properties": {}})
+        params = _simplify_schema(t.input_schema or {"type": "object", "properties": {}}, nullable)
         params.setdefault("properties", {})
         out.append({"type": "function", "function": {"name": t.name, "description": t.description or "", "parameters": params}})
     return out

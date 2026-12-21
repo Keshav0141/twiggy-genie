@@ -172,7 +172,30 @@ def test_high_value_needs_second_ack(client, make_user):
     r = client.post("/api/orders", json={"confirmation_id": p["confirmation_id"]}, headers=h)
     assert r.status_code == 403 and r.json()["reason"] == "high_value_ack_required"
     r = client.post("/api/orders", json={"confirmation_id": p["confirmation_id"], "high_value_ack": True}, headers=h)
+    assert r.status_code == 403 and r.json()["reason"] == "budget_ack_required"  # also over the ₹400 budget
+    r = client.post("/api/orders", json={"confirmation_id": p["confirmation_id"], "high_value_ack": True,
+                                         "budget_ack": True}, headers=h)
     assert r.status_code == 201
+
+
+def test_over_budget_needs_budget_ack(client, make_user):
+    h = make_user(diet="nonveg", budget=50)  # every dish costs more than ₹50
+    _, p = _cart_and_preview(client, h)
+    assert p["over_budget"] and p["requires_budget_ack"] and not p["requires_high_value_ack"]
+    assert "budget_ack=true" in p["message"]
+    r = client.post("/api/orders", json={"confirmation_id": p["confirmation_id"]}, headers=h)
+    assert r.status_code == 403 and r.json()["reason"] == "budget_ack_required"
+    r = client.post("/api/orders", json={"confirmation_id": p["confirmation_id"], "budget_ack": True}, headers=h)
+    assert r.status_code == 201
+
+
+def test_budget_is_checked_against_current_profile(client, make_user):
+    h = make_user(diet="nonveg", budget=5000)
+    _, p = _cart_and_preview(client, h)
+    assert not p["requires_budget_ack"]
+    client.put("/api/me", json={"budget": 50}, headers=h)  # lowered after the preview
+    r = client.post("/api/orders", json={"confirmation_id": p["confirmation_id"]}, headers=h)
+    assert r.status_code == 403 and r.json()["reason"] == "budget_ack_required"
 
 
 # --- Lifecycle -----------------------------------------------------------------------------

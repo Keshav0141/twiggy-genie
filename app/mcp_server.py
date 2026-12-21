@@ -35,7 +35,8 @@ INSTRUCTIONS = """Twiggy food delivery. Rules for any assistant using these tool
 3. To order: add_to_cart -> preview_order -> show the preview to the user -> only after the user
    says yes, place_order with the confirmation_id. Never place an order the user has not confirmed.
 4. If preview_order says requires_high_value_ack, confirm the amount with the user a second time
-   before calling place_order with high_value_ack=true.
+   before calling place_order with high_value_ack=true. If it says requires_budget_ack, the order is
+   over the user's budget: say so, and pass budget_ack=true only if they agree to go over it.
 5. If the request is ambiguous (no dish, cuisine or context), ask one clarifying question."""
 
 mcp = MCPServer(name="twiggy", title="Twiggy", version="1.0.0", instructions=INSTRUCTIONS)
@@ -150,10 +151,11 @@ async def place_order(
     ctx: Context,
     confirmation_id: Annotated[str, Field(description="From preview_order, after the user said yes")],
     high_value_ack: Annotated[bool, Field(description="true only if preview said requires_high_value_ack AND the user confirmed the amount again")] = False,
+    budget_ack: Annotated[bool, Field(description="true only if preview said requires_budget_ack AND the user agreed to go over their budget")] = False,
 ) -> OrderOut:
     """Place the order. Fails unless confirmation_id came from preview_order for this user, is
     unused, unexpired and the cart has not changed since. Never call without the user's yes."""
-    return await _as_user(ctx, lambda db, u: order_svc.place_order(db, u, confirmation_id, high_value_ack))
+    return await _as_user(ctx, lambda db, u: order_svc.place_order(db, u, confirmation_id, high_value_ack, budget_ack))
 
 
 @mcp.tool(annotations=READ)

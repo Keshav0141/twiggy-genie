@@ -54,7 +54,7 @@ class OpenAICompatLLM:
     def __init__(self, provider: str | None = None, model: str | None = None, api_key: str | None = None):
         from openai import AsyncOpenAI
 
-        self.provider = (provider or os.getenv("LLM_PROVIDER", "gemini")).lower()
+        self.provider = (provider or (os.getenv("LLM_PROVIDER") or "gemini")).lower()
         if self.provider not in PROVIDERS:
             raise ValueError(f"LLM_PROVIDER must be one of {', '.join(PROVIDERS)}")
         base_url, key_env, default_model = PROVIDERS[self.provider]
@@ -62,7 +62,7 @@ class OpenAICompatLLM:
         if not key:
             raise RuntimeError(f"Set {key_env} (or LLM_API_KEY) to use Genie with provider '{self.provider}'")
         self.model = model or os.getenv("LLM_MODEL") or default_model
-        self.client = AsyncOpenAI(api_key=key, base_url=os.getenv("LLM_BASE_URL", base_url), timeout=60, max_retries=2)
+        self.client = AsyncOpenAI(api_key=key, base_url=os.getenv("LLM_BASE_URL") or base_url, timeout=60, max_retries=2)
 
     async def stream(self, messages: list[dict], tools: list[dict], allow_tools: bool) -> AsyncIterator[LLMEvent]:
         kwargs: dict[str, Any] = {
@@ -114,7 +114,7 @@ class OpenAICompatLLM:
 
 def price_per_million() -> tuple[float, float]:
     """USD per 1M input/output tokens, for the cost column of the evals. Set to your model's list price."""
-    return float(os.getenv("LLM_PRICE_INPUT_PER_M", 0.30)), float(os.getenv("LLM_PRICE_OUTPUT_PER_M", 2.50))
+    return float(os.getenv("LLM_PRICE_INPUT_PER_M") or 0.30), float(os.getenv("LLM_PRICE_OUTPUT_PER_M") or 2.50)
 
 
 def cost_usd(input_tokens: int, output_tokens: int) -> float:

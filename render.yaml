@@ -9,8 +9,10 @@ services:
       - key: DATABASE_URL   # Neon/Supabase Postgres connection string
         sync: false
       - key: LLM_PROVIDER
-        value: gemini
-      - key: GEMINI_API_KEY
+        value: groq
+      - key: LLM_MODEL
+        value: openai/gpt-oss-120b
+      - key: GROQ_API_KEY
         sync: false
       - key: SIM_STAGE_SECONDS
         value: "30"

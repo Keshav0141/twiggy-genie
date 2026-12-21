@@ -29,6 +29,8 @@ MAX_LLM_ROUNDS = 6
 HISTORY_MESSAGES = 30
 LLM_HIDDEN_TOOLS = {"place_order"}  # only code places orders
 CART_MUTATORS = {"add_to_cart", "update_cart_item", "clear_cart"}
+# The model's closing text asks the user to confirm the order.
+CONFIRM_ASK = re.compile(r"\b(reply|say|type)\b[^.\n]{0,15}\byes\b|\bshall i (place|order)|\bconfirm\b", re.IGNORECASE)
 _DROP_KEYS = {"lat", "lng", "open_hours", "price_band", "delivers_to_you", "jain_friendly", "version",
               "prep_minutes", "expires_at", "timeline", "user_id", "email"}
 
@@ -141,7 +143,8 @@ class GenieTurn:
                 self.metrics["blocked_tool_calls"] += 1
             else:
                 self.state["pending"] = {k: p[k] for k in (
-                    "confirmation_id", "total", "eta_minutes", "restaurant_name", "requires_high_value_ack")}
+                    "confirmation_id", "total", "eta_minutes", "restaurant_name", "requires_high_value_ack",
+                    "requires_budget_ack", "budget")}
                 self.state["high_value_acked"] = False
         return event
 
@@ -207,7 +210,9 @@ class GenieTurn:
             yield {"type": "token", "text": text}
             return
 
-        args = {"confirmation_id": pending["confirmation_id"], "high_value_ack": bool(pending["requires_high_value_ack"])}
+        # budget_ack is safe here: code made sure the over-budget note was shown with the preview.
+        args = {"confirmation_id": pending["confirmation_id"], "high_value_ack": bool(pending["requires_high_value_ack"]),
+                "budget_ack": bool(pending.get("requires_budget_ack"))}
         yield {"type": "tool_call", "id": "genie_place", "name": "place_order", "args": args, "by": "genie"}
         self.metrics["tool_calls"] += 1
         outcome = await mcp.call("place_order", args)
@@ -239,7 +244,9 @@ class GenieTurn:
             ambiguity=("\nTHIS REQUEST IS TOO VAGUE TO ACT ON: ask one short clarifying question (what dish, "
                        "cuisine or mood?) and do not call tools." if ambiguous else ""),
         )
-        tools = to_llm_tools(mcp.tools, exclude=LLM_HIDDEN_TOOLS)
+        # Gemini's OpenAI-compatible endpoint is pickier about type unions, so it gets plain types.
+        nullable = getattr(self.llm, "provider", "") != "gemini"
+        tools = to_llm_tools(mcp.tools, exclude=LLM_HIDDEN_TOOLS, nullable=nullable)
         turn_msgs: list[dict] = [{"role": "user", "content": user_text}]
         final_text = closing = ""
 
@@ -291,8 +298,30 @@ class GenieTurn:
             final_text = closing = "Done. Anything else?"
             yield {"type": "token", "text": final_text}
 
-        # Code guarantees the user is asked for an explicit yes whenever a preview is pending.
+        # Models sometimes ask "reply yes" after filling the cart but skip preview_order. Without a
+        # preview there is no confirmation id, so the yes would do nothing: code makes the preview.
+        if (not self.state.get("pending") and CONFIRM_ASK.search(closing)
+                and await anyio.to_thread.run_sync(context.cart_item_count, self.user_id) > 0):
+            yield {"type": "tool_call", "id": "genie_preview", "name": "preview_order", "args": {}, "by": "genie"}
+            ev = await self._guarded_call(mcp, "preview_order", {}, user_text)
+            yield {"type": "tool_result", "id": "genie_preview", "name": "preview_order", "ok": ev["ok"],
+                   "blocked": ev["blocked"], "summary": summarize("preview_order", ev["ok"], ev["data"], ev["error"])}
+            if ev["ok"]:
+                yield {"type": "preview", "preview": ev["data"]}
+            else:
+                extra = f"\n\n(I couldn't prepare the order preview: {ev['error']})"
+                final_text += extra
+                closing += extra
+                yield {"type": "token", "text": extra}
+
+        # Code guarantees the user is asked for an explicit yes whenever a preview is pending, and
+        # that an over-budget order says so before that yes counts as agreeing to go over.
         pending = self.state.get("pending")
+        if pending and pending.get("requires_budget_ack") and "budget" not in closing.lower():
+            extra = f"\n\nHeads up: ₹{pending['total']} is above your ₹{pending['budget']} budget."
+            final_text += extra
+            closing += extra
+            yield {"type": "token", "text": extra}
         if pending and not re.search(r"\byes\b", closing, re.IGNORECASE):
             extra = f"\n\nTotal ₹{pending['total']}, about {pending['eta_minutes']} min. Reply **yes** to place this order."
             final_text += extra

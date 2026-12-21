@@ -61,3 +61,27 @@ def test_constraints_only_get_stricter():
 )
 def test_ambiguity(text, has_context, ambiguous):
     assert looks_ambiguous(text, has_context, VOCAB) is ambiguous
+
+
+def test_blank_env_values_fall_back_to_defaults(monkeypatch):
+    from app import config
+
+    monkeypatch.setenv("DATABASE_URL", "")
+    monkeypatch.setenv("SIM_STAGE_SECONDS", "  ")
+    assert config._env("DATABASE_URL", "sqlite:///x.db") == "sqlite:///x.db"
+    assert config._int("SIM_STAGE_SECONDS", 30) == 30
+
+
+def test_optional_tool_args_accept_null_for_strict_providers():
+    from app.genie.mcp_client import _simplify_schema
+
+    schema = {"type": "object", "properties": {
+        "cuisine": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": None, "title": "Cuisine"},
+        "sort": {"anyOf": [{"type": "string", "enum": ["eta", "price"]}, {"type": "null"}]},
+        "query": {"type": "string", "title": "Query"},
+    }}
+    out = _simplify_schema(schema)["properties"]
+    assert out["cuisine"] == {"type": ["string", "null"]}
+    assert out["sort"] == {"type": ["string", "null"], "enum": ["eta", "price", None]}
+    assert out["query"] == {"type": "string"}
+    assert _simplify_schema(schema, nullable=False)["properties"]["cuisine"] == {"type": "string"}

@@ -10,16 +10,22 @@ load_dotenv()
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def _env(name: str, default) -> str:
+    """Like os.getenv, but a blank value (e.g. `DATABASE_URL=` in .env) means "use the default"."""
+    value = os.getenv(name, "").strip()
+    return value if value else str(default)
+
+
 def _int(name: str, default: int) -> int:
-    return int(os.getenv(name, default))
+    return int(_env(name, default))
 
 
 def _bool(name: str, default: bool) -> bool:
-    return os.getenv(name, str(default)).strip().lower() in {"1", "true", "yes", "on"}
+    return _env(name, default).lower() in {"1", "true", "yes", "on"}
 
 
-DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{ROOT / 'twiggy.db'}")
-DATA_DIR = Path(os.getenv("DATA_DIR", ROOT / "data" / "twiggy_genie_v1"))
+DATABASE_URL = _env("DATABASE_URL", f"sqlite:///{ROOT / 'twiggy.db'}")
+DATA_DIR = Path(_env("DATA_DIR", ROOT / "data" / "twiggy_genie_v1"))
 
 # Confirmation ids from preview_order expire after this many seconds.
 CONFIRMATION_TTL_SECONDS = _int("CONFIRMATION_TTL_SECONDS", 600)
@@ -28,9 +34,9 @@ HIGH_VALUE_THRESHOLD = _int("HIGH_VALUE_THRESHOLD", 2000)
 # Order simulator: seconds spent in each status before moving to the next one.
 SIM_STAGE_SECONDS = _int("SIM_STAGE_SECONDS", 30)
 # Rider speed used for the travel part of the ETA.
-RIDER_SPEED_KMPH = float(os.getenv("RIDER_SPEED_KMPH", 20))
+RIDER_SPEED_KMPH = float(_env("RIDER_SPEED_KMPH", 20))
 # Search only lists restaurants within this distance of the user.
-MAX_DELIVERY_KM = float(os.getenv("MAX_DELIVERY_KM", 15))
+MAX_DELIVERY_KM = float(_env("MAX_DELIVERY_KM", 15))
 # Also refuse cart adds beyond MAX_DELIVERY_KM. Off by default: the brief defines no delivery
 # radius and its example test (add D0001) may use a user from another city.
 ENFORCE_DELIVERY_RADIUS = _bool("ENFORCE_DELIVERY_RADIUS", False)
