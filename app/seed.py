@@ -6,19 +6,41 @@ from sqlalchemy import func, select
 
 from app import config
 from app.db import Base, engine, session_scope
-from app.models import Dish, Restaurant
+from app.models import Dish, Restaurant, User
+
+# Public test logins for reviewers (listed in the README). Not secrets: demo data only.
+DEMO_USERS = [
+    dict(email="veg@twiggy.test", password="twiggy-demo-1", name="Asha (demo)", diet="veg",
+         allergens=["peanut"], city="Bengaluru", budget=500, address_line="12 MG Road"),
+    dict(email="nonveg@twiggy.test", password="twiggy-demo-2", name="Rahul (demo)", diet="nonveg",
+         allergens=["shellfish"], city="Mumbai", budget=800, address_line="5 Linking Road, Bandra"),
+]
 
 
 def init_db() -> None:
     Base.metadata.create_all(engine)
     with session_scope() as db:
-        if db.scalar(select(func.count()).select_from(Restaurant)):
-            return
-        restaurants = json.loads((config.DATA_DIR / "restaurants.json").read_text(encoding="utf-8"))
-        dishes = json.loads((config.DATA_DIR / "dishes.json").read_text(encoding="utf-8"))
-        db.add_all(Restaurant(**r) for r in restaurants)
-        db.flush()
-        db.add_all(Dish(**d) for d in dishes)
+        if not db.scalar(select(func.count()).select_from(Restaurant)):
+            _load_catalogue(db)
+    if config.SEED_DEMO_USERS:
+        _seed_demo_users()
+
+
+def _seed_demo_users() -> None:
+    from app.services.users import create_user  # local import: services import models/db
+
+    for demo in DEMO_USERS:
+        with session_scope() as db:
+            if not db.scalar(select(User).where(User.email == demo["email"])):
+                create_user(db, **demo)
+
+
+def _load_catalogue(db) -> None:
+    restaurants = json.loads((config.DATA_DIR / "restaurants.json").read_text(encoding="utf-8"))
+    dishes = json.loads((config.DATA_DIR / "dishes.json").read_text(encoding="utf-8"))
+    db.add_all(Restaurant(**r) for r in restaurants)
+    db.flush()
+    db.add_all(Dish(**d) for d in dishes)
 
 
 if __name__ == "__main__":

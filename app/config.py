@@ -36,5 +36,7 @@ MAX_DELIVERY_KM = float(os.getenv("MAX_DELIVERY_KM", 15))
 ENFORCE_OPEN_HOURS = _bool("ENFORCE_OPEN_HOURS", False)
 # POST /api/eval/token creates throwaway users for the automated tests.
 EVAL_TOKEN_ENABLED = _bool("EVAL_TOKEN_ENABLED", True)
+# Seed the two public demo logins listed in the README.
+SEED_DEMO_USERS = _bool("SEED_DEMO_USERS", True)
 TOKEN_TTL_DAYS = _int("TOKEN_TTL_DAYS", 30)
 MAX_QTY_PER_ITEM = _int("MAX_QTY_PER_ITEM", 50)

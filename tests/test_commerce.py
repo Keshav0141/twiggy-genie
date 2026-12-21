@@ -207,3 +207,8 @@ def test_cancel_rules(client, make_user):
     oid2 = _place(client, h)
     _age_order(oid2, 65)  # PREPARING
     assert client.post(f"/api/orders/{oid2}/cancel", headers=h).status_code == 409
+
+
+def test_demo_logins_work(client):
+    for email, pw in (("veg@twiggy.test", "twiggy-demo-1"), ("nonveg@twiggy.test", "twiggy-demo-2")):
+        assert client.post("/api/auth/login", json={"email": email, "password": pw}).status_code == 200
