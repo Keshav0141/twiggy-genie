@@ -219,3 +219,22 @@ def test_order_events_stream(client, make_user):
     assert '"CANCELLED"' in r.text
     with session_scope() as db:
         assert db.scalar(select(func.count()).select_from(Order).where(Order.id == oid)) == 1
+
+
+def test_replace_cart_on_empty_cart_is_not_blocked(client, make_user, genie):
+    h = make_user(diet="nonveg")
+    steps = [call("search_restaurants", {}),
+             lambda msgs: LLMResult(tool_calls=[ToolCall(id="a", name="add_to_cart", arguments={
+                 **first_dish_from_search(msgs), "replace_cart": True})]),
+             say("Added.")]
+    _, events, _, _ = genie(h, "a biryani", steps)
+    add = next(e for e in events if e["type"] == "tool_result" and e["name"] == "add_to_cart")
+    assert add["ok"] and not add["blocked"]
+
+
+def test_last_round_has_no_tools_so_the_model_must_answer(client, make_user, genie):
+    h = make_user(diet="nonveg")
+    steps = [call("search_restaurants", {})] * 5 + [say("Here's what I found.")]
+    _, _, text, llm = genie(h, "show me biryani", steps)
+    assert [c["allow_tools"] for c in llm.calls] == [True] * 5 + [False]
+    assert "too many steps" not in text

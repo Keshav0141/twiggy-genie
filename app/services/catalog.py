@@ -175,8 +175,13 @@ def search_restaurants(
 ) -> SearchResult:
     """Restaurants near the user that have at least one dish matching every filter AND safe
     for the user's diet and allergens. Unsafe dishes are never returned as matches."""
-    tokens = _tokens(query or "")
     restaurants = db.scalars(select(Restaurant).options(selectinload(Restaurant.dishes))).all()
+    # Words that appear nowhere in the catalogue ("light", "lunch", "tasty") would make every
+    # search empty, so they are dropped, and the note says which.
+    catalogue_text = " ".join(f"{r.name} {r.cuisine} " + " ".join(d.name for d in r.dishes) for r in restaurants).lower()
+    all_tokens = _tokens(query or "")
+    tokens = [t for t in all_tokens if t in catalogue_text]
+    ignored = [t for t in all_tokens if t not in tokens]
     hits: list[RestaurantHit] = []
 
     for r in restaurants:
@@ -234,7 +239,13 @@ def search_restaurants(
         "distance": lambda h: (h.distance_km, -h.rating),
     }
     hits.sort(key=sort_keys.get(sort, sort_keys["rating"]))
-    note = "" if hits else "No safe matches. Try loosening a filter (price, ETA, spice) or another cuisine."
+    notes = []
+    if ignored:
+        notes.append(f"Ignored words not found in any menu: {', '.join(ignored)}.")
+    if not hits:
+        notes.append("No safe matches near the user. Tell the user plainly and offer the closest alternative "
+                     "(another dish or cuisine, or looser price/ETA); don't keep repeating similar searches.")
+    note = " ".join(notes)
     return SearchResult(
         results=hits[: max(1, min(limit, 20))],
         total_matches=len(hits),

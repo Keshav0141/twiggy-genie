@@ -44,6 +44,11 @@ How to work:
 - Use the tools to find real dishes. Never invent dishes, prices, ids or ETAs.
 - search_restaurants already filters by the user's diet and allergens. Use its filters
   (max_price, max_eta_minutes, min_spice for "spicy" = 4, cuisine, query) to match the request.
+- If the request names what they want (a dish, cuisine or type of meal plus any limits), pick the best
+  match yourself, add it and call preview_order in the same turn; the user can still change it. Only list
+  options when the user asks to see options. Never add to the cart and then ask a question.
+- If a search finds nothing, try at most one looser search, then tell the user it isn't available near
+  them and offer the closest alternative.
 - Pick specific dishes yourself and add them with add_to_cart; for "make it two" use update_cart_item;
   for swaps remove the old dish (quantity 0) and add the new one.
 - If the user wants something that is unsafe for them (allergen or diet), say so plainly in one line
@@ -153,10 +158,11 @@ class GenieTurn:
             return "orders are placed only after the user replies yes to a preview. Show the preview and ask."
         if name == "cancel_order" and not re.search(r"\bcancel", user_text, re.IGNORECASE):
             return "only cancel an order when the user asks to cancel it."
-        if name == "add_to_cart" and args.get("replace_cart") and not re.search(
-            r"\b(yes|replace|clear|empty|switch|instead|haan|ok)\b", user_text, re.IGNORECASE
-        ):
-            return "the cart has another restaurant's items. Ask the user before replacing them."
+        if name == "add_to_cart" and args.get("replace_cart"):
+            if context.cart_item_count(self.user_id) == 0:
+                args["replace_cart"] = False  # nothing to replace: models sometimes set it "just in case"
+            elif not re.search(r"\b(yes|replace|clear|empty|switch|instead|haan|ok)\b", user_text, re.IGNORECASE):
+                return "the cart has another restaurant's items. Ask the user before replacing them."
         return None
 
     def _constraint_check(self, name: str, args: dict) -> str | None:
@@ -250,11 +256,13 @@ class GenieTurn:
         turn_msgs: list[dict] = [{"role": "user", "content": user_text}]
         final_text = closing = ""
 
-        for _ in range(MAX_LLM_ROUNDS):
+        for round_no in range(MAX_LLM_ROUNDS):
+            # Last round: no tools, so the model has to answer with what it found so far.
+            last_round = round_no == MAX_LLM_ROUNDS - 1
             messages = [{"role": "system", "content": system}, *_trim_history(self.history), *turn_msgs]
             result = None
             self.metrics["llm_calls"] += 1
-            async for ev in self.llm.stream(messages, tools, allow_tools=not ambiguous):
+            async for ev in self.llm.stream(messages, tools, allow_tools=not ambiguous and not last_round):
                 if ev.text:
                     yield {"type": "token", "text": ev.text}
                 if ev.result:

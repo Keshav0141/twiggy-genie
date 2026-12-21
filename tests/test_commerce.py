@@ -243,3 +243,12 @@ def test_cross_city_add_allowed_with_warning(client, make_user):
     cart = client.post("/api/cart/items", json={"dish_id": "D0001"}, headers=h).json()
     assert cart["items"][0]["dish_id"] == "D0001"
     assert any("km from your address" in w for w in cart["warnings"])
+
+
+def test_search_ignores_words_not_in_any_menu(client, make_user):
+    h = make_user(diet="nonveg", city="Bengaluru")
+    plain = client.get("/api/restaurants", params={"q": "biryani"}, headers=h).json()
+    fuzzy = client.get("/api/restaurants", params={"q": "tasty biryani lunch"}, headers=h).json()
+    assert plain["total_matches"] > 0
+    assert fuzzy["total_matches"] == plain["total_matches"]
+    assert "tasty" in fuzzy["note"] and "lunch" in fuzzy["note"]

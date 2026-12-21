@@ -80,7 +80,7 @@ Interactive docs at `/docs`. Main endpoints: `POST /api/auth/signup`, `POST /api
 ## Tests and evals
 
 ```bash
-uv run pytest                                   # 95 tests: guardrails, API, confirmation flow, lifecycle, agent gate
+uv run pytest                                   # 98 tests: guardrails, API, confirmation flow, lifecycle, agent gate
 TEST_DATABASE_URL=postgresql://... uv run pytest # same suite on Postgres (CI runs both)
 uv run python scripts/mcp_smoke.py http://localhost:8000   # official MCP client against a running server
 
@@ -131,11 +131,11 @@ AI tools were used while building this project. The repository history shows wha
 
 | Area | How AI was used | How it was checked |
 |---|---|---|
-| Project scaffold, SQLAlchemy models, REST routes | An AI coding assistant drafted code to my design (Python/FastAPI stack, data model, confirmation-id flow) | 95 automated tests; manual API runs |
+| Project scaffold, SQLAlchemy models, REST routes | An AI coding assistant drafted code to my design (Python/FastAPI stack, data model, confirmation-id flow) | 98 automated tests; manual API runs |
 | MCP server | Assistant read the installed MCP SDK v2 source (API differs from v1: `MCPServer`, `ctx.headers`) and wrote the tools | Official MCP client smoke test; CI tools/list check |
 | Guardrails and Genie's policy layer | Rules designed together; assistant wrote first drafts and tests | Unit tests per rule, scripted-LLM agent tests; one bug found by tests (a stale preview could be confirmed after a blocked edit) and fixed |
 | Web UI | Assistant drafted the plain JS/CSS client | Checked in a browser: login, streaming, trace, preview, order tracking |
-| Eval script | Assistant drafted the scoring rules from `intents.json` | Dry run with a scripted model to check the scoring code |
+| Eval script | Assistant drafted the scoring rules from `intents.json` | Dry run with a scripted model, then real runs on Groq. Each failed intent's transcript was read by hand: that found agent bugs (searches emptied by words like "lunch", a blocked `replace_cart` on an empty cart, turns that ran out of rounds) and one scoring bug (a curly apostrophe hid a correct refusal), all fixed with tests |
 | Docs | Assistant drafted README and ARCHITECTURE.md | Checked against the code and test results |
 
 ## Next steps
