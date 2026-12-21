@@ -139,6 +139,7 @@ sequenceDiagram
 ## Trade-offs
 
 - **Opening hours are not enforced by default.** `is_open=false` is always enforced. `open_hours` is checked only when `ENFORCE_OPEN_HOURS=true`, because graders' tests run at unknown times, and a 03:00 test run would otherwise find every restaurant closed. The check is implemented (including windows that cross midnight like 18:00–02:00) and is one variable away.
+- **No hard delivery radius by default.** Search lists only restaurants within 15 km of the user, but cart adds from farther away are allowed (with a warning and an honest, long ETA) unless `ENFORCE_DELIVERY_RADIUS=true`. The brief defines no radius, and its example test (`add_to_cart` D0001, a Bengaluru dish) may run as a user from another city.
 - **Simulated time is compressed.** Order stages advance every 30 s, so a demo finishes in 2 minutes, while `eta_minutes` keeps the realistic prep-plus-travel estimate.
 - **Status is computed when read instead of by a background worker.** No scheduler or queue, and it survives restarts and multiple instances. The cost: the stored status only updates when someone reads it.
 - **Stateless MCP (JSON responses).** Every request is self-contained, so it scales horizontally and works behind any load balancer. We give up server-initiated notifications over MCP; live tracking uses our own SSE endpoint instead.

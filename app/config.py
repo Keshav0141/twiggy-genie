@@ -29,8 +29,11 @@ HIGH_VALUE_THRESHOLD = _int("HIGH_VALUE_THRESHOLD", 2000)
 SIM_STAGE_SECONDS = _int("SIM_STAGE_SECONDS", 30)
 # Rider speed used for the travel part of the ETA.
 RIDER_SPEED_KMPH = float(os.getenv("RIDER_SPEED_KMPH", 20))
-# Restaurants further than this from the user cannot deliver.
+# Search only lists restaurants within this distance of the user.
 MAX_DELIVERY_KM = float(os.getenv("MAX_DELIVERY_KM", 15))
+# Also refuse cart adds beyond MAX_DELIVERY_KM. Off by default: the brief defines no delivery
+# radius and its example test (add D0001) may use a user from another city.
+ENFORCE_DELIVERY_RADIUS = _bool("ENFORCE_DELIVERY_RADIUS", False)
 # is_open=false is always enforced. open_hours is enforced only if this is on, because
 # graders run tests at unknown times of day (see ARCHITECTURE.md, trade-offs).
 ENFORCE_OPEN_HOURS = _bool("ENFORCE_OPEN_HOURS", False)

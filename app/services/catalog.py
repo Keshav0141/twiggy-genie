@@ -251,7 +251,8 @@ def get_menu(db: Session, user: User, restaurant_id: str) -> MenuOut:
     if not out.is_open:
         notes.append("This restaurant is closed and cannot take orders.")
     if not out.delivers_to_you:
-        notes.append(f"This restaurant is {out.distance_km} km away and does not deliver to you.")
+        notes.append(f"This restaurant is {out.distance_km} km away: delivery would take about "
+                     f"{out.travel_minutes} min of travel on top of prep time.")
     return MenuOut(
         restaurant=out,
         dishes=dishes,

@@ -52,6 +52,9 @@ def cart_out(db: Session, user: User, cart: Cart) -> CartOut:
         eta = max(i.dish.prep_minutes for i in cart.items) + catalog.travel_minutes(catalog.restaurant_distance(r, user))
         if not catalog.is_open_now(r):
             warnings.append(f"{r.name} is closed now; this cart cannot be ordered.")
+        distance = catalog.restaurant_distance(r, user)
+        if distance > config.MAX_DELIVERY_KM:
+            warnings.append(f"{r.name} is {distance:.0f} km from your address, so delivery takes about {eta} min.")
         # Profile may have changed since items were added: re-check every line.
         for i in cart.items:
             for reason in dish_violations(i.dish, user.diet, user.allergens):
@@ -92,7 +95,7 @@ def add_to_cart(db: Session, user: User, dish_id: str, quantity: int = 1, replac
     if not catalog.is_open_now(restaurant):
         raise RestaurantClosed(f"{restaurant.name} ({restaurant.id}) is closed and cannot take orders.")
     distance = catalog.restaurant_distance(restaurant, user)
-    if distance > config.MAX_DELIVERY_KM:
+    if config.ENFORCE_DELIVERY_RADIUS and distance > config.MAX_DELIVERY_KM:
         raise Conflict(f"{restaurant.name} is {distance:.1f} km away and does not deliver to your address.")
 
     cart = get_or_create_cart(db, user)

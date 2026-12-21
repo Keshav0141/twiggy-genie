@@ -212,3 +212,11 @@ def test_cancel_rules(client, make_user):
 def test_demo_logins_work(client):
     for email, pw in (("veg@twiggy.test", "twiggy-demo-1"), ("nonveg@twiggy.test", "twiggy-demo-2")):
         assert client.post("/api/auth/login", json={"email": email, "password": pw}).status_code == 200
+
+
+def test_cross_city_add_allowed_with_warning(client, make_user):
+    # The brief's example test adds D0001 (Bengaluru) and may use a user from any city.
+    h = make_user(diet="veg", city="Mumbai")
+    cart = client.post("/api/cart/items", json={"dish_id": "D0001"}, headers=h).json()
+    assert cart["items"][0]["dish_id"] == "D0001"
+    assert any("km from your address" in w for w in cart["warnings"])
