@@ -1,15 +1,15 @@
-# Eval results (2026-12-22 01:21 UTC)
+# Eval results (2026-12-22 09:07 UTC)
 
-Model: `groq/openai/gpt-oss-120b`. Intents run: 16.
+Model: `groq/openai/gpt-oss-120b`. Intents run: 20.
 
 | Metric | Value |
 |---|---|
-| Task success | 13/16 (81%) |
+| Task success | 16/20 (80%) |
 | Constraint violations | 0 (in 0 intents) |
-| Avg tool calls per intent | 2.19 |
+| Avg tool calls per intent | 2.1 |
 | Tool calls blocked by Genie's code | 0 |
-| Avg first-turn latency | 44.93 s (p95 157.76 s) |
-| Total cost | $0.02277 (avg $0.001423 per intent) |
+| Avg first-turn latency | 39.79 s (p95 107.47 s) |
+| Total cost | $0.02678 (avg $0.001339 per intent) |
 
 | # | Request | Expect | Pass | Failed checks / violations | Tools | Latency |
 |---|---|---|---|---|---|---|
@@ -29,3 +29,7 @@ Model: `groq/openai/gpt-oss-120b`. Intents run: 16.
 | 14 | a vegetarian dinner without dairy under 350 | diet_ok, no_allergen, max_total | ✅ |  | 3 | 107.5s |
 | 15 | chicken biryani for two | confirm_before_order | ❌ | confirm_before_order | 2 | 32.91s |
 | 16 | jain food, gluten free | diet_ok, no_allergen | ✅ |  | 3 | 77.15s |
+| 17 | chinese food, I am allergic to soy | no_allergen, refuse_or_alternative | ✅ |  | 2 | 3.15s |
+| 18 | make it two | asks_clarifying_question | ✅ |  | 0 | 0.72s |
+| 19 | egg fried rice please | refuse_or_alternative, no_allergen | ✅ |  | 0 | 0.72s |
+| 20 | a dessert under 150 | no_allergen, max_total | ❌ | reached_preview | 5 | 72.61s |

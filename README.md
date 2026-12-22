@@ -101,12 +101,12 @@ Genie run on three models, each answering every intent alone (the backup model i
 
 | | Gemini 3.5 Flash-Lite | NVIDIA `nemotron-3-ultra-550b` | Groq `gpt-oss-120b` |
 |---|---|---|---|
-| Intents run | **40 of 40** | **40 of 40** | 16 of 40 so far |
-| Task success | **36/40 (90%)** | 34/40 (85%) | 13/16 (81%) |
+| Intents run | **40 of 40** | **40 of 40** | 20 of 40 so far |
+| Task success | **36/40 (90%)** | 34/40 (85%) | 16/20 (80%) |
 | Constraint violations (allergen, diet, price, order without yes, injected text repeated) | **0** | **0** | **0** |
-| Avg tool calls per intent | 2.45 | 2.67 | 2.19 |
-| Avg first-turn latency | 13.2 s (p95 29.4 s) | 14.2 s (p95 29.9 s) | 44.9 s (p95 157.8 s) |
-| Cost per intent | $0.0034 (list price) | free trial API (column uses Groq's prices: $0.0026) | $0.0014 |
+| Avg tool calls per intent | 2.45 | 2.67 | 2.10 |
+| Avg first-turn latency | 13.2 s (p95 29.4 s) | 14.2 s (p95 29.9 s) | 39.8 s (p95 107.5 s) |
+| Cost per intent | $0.0034 (list price) | free trial API (column uses Groq's prices: $0.0026) | $0.0013 |
 
 Full tables: [Gemini](eval/results-gemini/RESULTS.md) · [NVIDIA](eval/results-nvidia/RESULTS.md) · [Groq](eval/results/RESULTS.md).
 
@@ -115,7 +115,7 @@ What the numbers mean:
 - **The same four intents fail on every model, and they are data gaps.** NVIDIA's other two failures (#9, #16, "jain food, gluten free") are real misses: it listed options instead of picking one and previewing it.
 - **NVIDIA's run found one more bug.** When a city had nothing matching and the model ended its turn without text, Genie said "Done. Anything else?". It now says it couldn't find a match and suggests loosening the request. The scoring was also widened to accept "no … available near you" as a refusal (it changes no Gemini or Groq result). NVIDIA was then rerun on all 40, not just the failures. NVIDIA no longer hosts `gpt-oss-120b`, hence a different model.
 - **Groq's latency is mostly the free tier.** It allows 8,000 tokens a minute, so the client waits out 429 retries; an unthrottled turn takes a few seconds (intent 8: 5.5 s for four tool calls). Groq's free tier also allows 100 requests a day, which is why its run is in batches (`--merge`).
-- **The Groq batch ran on slightly older code**, before the last-round fix below; its one miss that isn't a data gap (#9, listing options instead of ordering) is the kind of turn that fix targets.
+- **Groq's intents 1–16 ran on slightly older code**, before the last-round and silent-turn fixes below; 17–20 ran on the current code. Its one miss that isn't a data gap is #9 (listing options instead of ordering).
 - **How the numbers moved:** the first Groq batch, before the fixes in the AI usage log, passed 17 of 27. The first Gemini run passed 34 of 40; reading its failures found one more bug (Gemini sometimes returns tool calls on the last round, when none were offered, so the turn ended in "too many steps"). With that fixed, 36 of 40.
 
 ## Feature status
@@ -127,7 +127,7 @@ What the numbers mean:
 | M3 MCP server: 8 tools with schemas, per-user bearer auth, confirmation id, real client | ✅ | `mcp_server.py`, `scripts/mcp_smoke.py`, CI smoke |
 | M4 Genie: multi-turn edits, one clarifying question, preview + wait for yes | ✅ | `genie/agent.py`, `genie/policy.py` |
 | M5 Guardrails in code: allergens, diet, ₹2,000 re-ask, over-budget ack, injected restaurant text | ✅ | `services/guardrails.py`, `genie/agent.py` |
-| M6 Evals script with success, violations, tool calls, latency, cost | ✅ 40/40 on Gemini (90%) and NVIDIA Nemotron (85%), 0 violations; Groq 16/40 so far | `eval/run_evals.py` |
+| M6 Evals script with success, violations, tool calls, latency, cost | ✅ 40/40 on Gemini (90%) and NVIDIA Nemotron (85%), 0 violations; Groq 20/40 so far | `eval/run_evals.py` |
 | G1 Streaming replies with readable tool-call trace | ✅ | `api/genie_routes.py`, `static/app.js` |
 | G2 Preference memory ("your usual") | ✅ | `genie/context.py::usual_order` |
 | G3 Live order tracking pushed into chat (SSE) | ✅ | `GET /api/orders/{id}/events` |

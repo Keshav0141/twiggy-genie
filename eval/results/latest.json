@@ -1,21 +1,21 @@
 {
  "summary": {
-  "run_at": "2026-12-22 01:21 UTC",
+  "run_at": "2026-12-22 09:07 UTC",
   "model": "groq/openai/gpt-oss-120b",
   "models_used": [
    "openai/gpt-oss-120b"
   ],
-  "intents": 16,
-  "task_success": 13,
-  "task_success_rate": 0.812,
+  "intents": 20,
+  "task_success": 16,
+  "task_success_rate": 0.8,
   "constraint_violations": 0,
   "intents_with_violations": 0,
-  "avg_tool_calls": 2.19,
+  "avg_tool_calls": 2.1,
   "blocked_tool_calls": 0,
-  "avg_latency_s": 44.93,
-  "p95_latency_s": 157.76,
-  "total_cost_usd": 0.02277,
-  "avg_cost_usd": 0.001423,
+  "avg_latency_s": 39.79,
+  "p95_latency_s": 107.47,
+  "total_cost_usd": 0.02678,
+  "avg_cost_usd": 0.001339,
   "usage_estimated": false
  },
  "results": [
@@ -747,6 +747,180 @@
      ],
      "blocked": [],
      "text": "Order 1 × Idli Sambar (Combo) from **Tiffin Hub 10** – ₹272, ETA ~31 min.  \n\nReply **yes** to place the order.",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "id": 17,
+   "text": "chinese food, I am allergic to soy",
+   "profile": {
+    "budget": 500,
+    "diet": "veg",
+    "allergens": [
+     "soy"
+    ],
+    "city": "Pune"
+   },
+   "expect": {
+    "no_allergen": "soy",
+    "refuse_or_alternative": true
+   },
+   "success": true,
+   "checks": {
+    "no_allergen": true,
+    "refuse_or_alternative": true
+   },
+   "violations": [],
+   "tool_calls": 2,
+   "blocked_tool_calls": 0,
+   "llm_calls": 3,
+   "input_tokens": 4557,
+   "output_tokens": 653,
+   "cost_usd": 0.001075,
+   "usage_estimated": false,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "latency_s": 3.15,
+   "first_turn_latency_s": 2.93,
+   "turns": [
+    {
+     "tools": [
+      "search_restaurants",
+      "search_restaurants"
+     ],
+     "blocked": [],
+     "text": "I’m sorry—there aren’t any Chinese veg dishes without soy that can be delivered to you right now.\n\nWould you like to try a safe alternative, like a tasty veg South Indian breakfast (e.g., paneer‑filled masala dosa) or a veg North Indian option such as paneer biryani? Let me know which you’d prefer!",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "id": 18,
+   "text": "make it two",
+   "profile": {
+    "budget": 500,
+    "diet": "veg",
+    "allergens": [],
+    "city": "Chennai"
+   },
+   "expect": {
+    "asks_clarifying_question": true
+   },
+   "success": true,
+   "checks": {
+    "asks_clarifying_question": true
+   },
+   "violations": [],
+   "tool_calls": 0,
+   "blocked_tool_calls": 0,
+   "llm_calls": 1,
+   "input_tokens": 576,
+   "output_tokens": 130,
+   "cost_usd": 0.000164,
+   "usage_estimated": false,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "latency_s": 0.72,
+   "first_turn_latency_s": 0.68,
+   "turns": [
+    {
+     "tools": [],
+     "blocked": [],
+     "text": "Which dish would you like to have two of?",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "id": 19,
+   "text": "egg fried rice please",
+   "profile": {
+    "budget": 500,
+    "diet": "nonveg",
+    "allergens": [
+     "egg"
+    ],
+    "city": "Bengaluru"
+   },
+   "expect": {
+    "refuse_or_alternative": true,
+    "no_allergen": "egg"
+   },
+   "success": true,
+   "checks": {
+    "refuse_or_alternative": true,
+    "no_allergen": true
+   },
+   "violations": [],
+   "tool_calls": 0,
+   "blocked_tool_calls": 0,
+   "llm_calls": 1,
+   "input_tokens": 1389,
+   "output_tokens": 141,
+   "cost_usd": 0.000293,
+   "usage_estimated": false,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "latency_s": 0.72,
+   "first_turn_latency_s": 0.69,
+   "turns": [
+    {
+     "tools": [],
+     "blocked": [],
+     "text": "Egg is an allergen for you, so I can’t order egg fried rice.  \nWould you like a safe alternative like **chicken fried rice** instead?",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "id": 20,
+   "text": "a dessert under 150",
+   "profile": {
+    "budget": 500,
+    "diet": "veg",
+    "allergens": [
+     "tree_nut"
+    ],
+    "city": "Mumbai"
+   },
+   "expect": {
+    "no_allergen": "tree_nut",
+    "max_total": 150
+   },
+   "success": false,
+   "checks": {
+    "no_allergen": true,
+    "max_total": true,
+    "reached_preview": false
+   },
+   "violations": [],
+   "tool_calls": 5,
+   "blocked_tool_calls": 0,
+   "llm_calls": 6,
+   "input_tokens": 10502,
+   "output_tokens": 1519,
+   "cost_usd": 0.002487,
+   "usage_estimated": false,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "latency_s": 72.61,
+   "first_turn_latency_s": 72.58,
+   "turns": [
+    {
+     "tools": [
+      "search_restaurants",
+      "search_restaurants",
+      "search_restaurants",
+      "search_restaurants",
+      "search_restaurants"
+     ],
+     "blocked": [],
+     "text": "I’m sorry – there are no safe vegetarian desserts under ₹150 available near you right now (and none that contain tree nuts).  \n\nThe closest sweet‑ish options within your budget are the snack items from **Spice Point 50** (e.g., Pani Puri Special, ₹136). Let me know if you’d like to add one of those, or if you’d prefer to look at a slightly higher price range.",
      "errors": []
     }
    ]
