@@ -8,7 +8,7 @@ Order food from any AI assistant over MCP, or from Twiggy's own chat, safely.
 
 Architecture, data model and trade-offs: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-**Live:** _add your deployment URL here_ · **CI:** tests on SQLite and Postgres, Docker build plus an MCP smoke test.
+**Live:** https://twiggy-genie-ecru-six.vercel.app (MCP endpoint: `https://twiggy-genie-ecru-six.vercel.app/mcp`) · **CI:** tests on SQLite and Postgres, Docker build plus an MCP smoke test.
 
 ## Quick start
 
@@ -38,7 +38,7 @@ The **Quick demo** tab on the login page creates a throwaway user with any profi
 ## Get a test token (automated tests)
 
 ```bash
-curl -X POST https://<host>/api/eval/token \
+curl -X POST https://twiggy-genie-ecru-six.vercel.app/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
 # -> {"token": "tw_..."}
@@ -52,12 +52,12 @@ This creates a fresh user with that profile. Use the token as `Authorization: Be
 
 ## Connect an MCP client
 
-- **MCP Inspector:** `npx @modelcontextprotocol/inspector`. Choose transport *Streamable HTTP* and URL `https://<host>/mcp`. Under *Authentication*, add the header `Authorization: Bearer <token>`.
+- **MCP Inspector:** `npx @modelcontextprotocol/inspector`. Choose transport *Streamable HTTP* and URL `https://twiggy-genie-ecru-six.vercel.app/mcp`. Under *Authentication*, add the header `Authorization: Bearer <token>`.
 - **Cursor** (`~/.cursor/mcp.json`):
   ```json
-  { "mcpServers": { "twiggy": { "url": "https://<host>/mcp", "headers": { "Authorization": "Bearer <token>" } } } }
+  { "mcpServers": { "twiggy": { "url": "https://twiggy-genie-ecru-six.vercel.app/mcp", "headers": { "Authorization": "Bearer <token>" } } } }
   ```
-- **Desktop assistants that only speak stdio:** bridge with `npx mcp-remote https://<host>/mcp --header "Authorization: Bearer <token>"`.
+- **Desktop assistants that only speak stdio:** bridge with `npx mcp-remote https://twiggy-genie-ecru-six.vercel.app/mcp --header "Authorization: Bearer <token>"`.
 
 | Tool | What it does |
 |---|---|
@@ -85,7 +85,7 @@ TEST_DATABASE_URL=postgresql://... uv run pytest # same suite on Postgres (CI ru
 uv run python scripts/mcp_smoke.py http://localhost:8000   # official MCP client against a running server
 
 uv run python eval/run_evals.py                 # all 40 sample intents through Genie (needs an LLM key)
-uv run python eval/run_evals.py --base-url https://<host> --limit 25
+uv run python eval/run_evals.py --base-url https://twiggy-genie-ecru-six.vercel.app --limit 25
 uv run python eval/run_evals.py --merge --ids 21,22,23   # add a batch to the earlier results
 LLM_PROVIDER=gemini LLM_MODEL=gemini-3.5-flash-lite uv run python eval/run_evals.py --out eval/results-gemini   # same suite on another model
 LLM_PROVIDER=nvidia uv run python eval/run_evals.py --out eval/results-nvidia
