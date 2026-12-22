@@ -142,9 +142,15 @@ See [.env.example](.env.example). Production settings: `DATABASE_URL` (Postgres)
 
 ## Deploy
 
-1. Create a free Postgres database (Neon or Supabase) and copy its connection string.
-2. On Render: *New → Blueprint* and pick this repo (`render.yaml`). Set `DATABASE_URL`, `GROQ_API_KEY` and `GEMINI_API_KEY`. Any Docker host works the same way. Groq's free tier allows 100 requests a day per model (roughly 30 Genie conversations), so Gemini is configured as a backup: when Groq is rate-limited or down, Genie switches to it for a minute and back.
-3. Set the repository variable `LIVE_URL` to the app URL. The `Keep alive` workflow then pings it every 10 minutes, so free-tier sleep never hits a grader.
+The live app runs on **Vercel** (free Hobby plan) with **Neon** Postgres:
+
+1. Vercel → *Add New → Project* → import this repo. It is detected as FastAPI (`[tool.vercel] entrypoint = "app.main:app"` in `pyproject.toml`); `vercel.json` gives the function the 300 s maximum, enough for Genie's streamed turns and a full order-tracking stream.
+2. Environment variables: `LLM_PROVIDER=groq`, `LLM_MODEL=openai/gpt-oss-120b`, `LLM_FALLBACK_PROVIDER=gemini`, `GROQ_API_KEY`, `GEMINI_API_KEY`. Groq's free tier allows 100 requests a day per model (roughly 30 Genie conversations), so Gemini is the backup: when Groq is rate-limited or down, Genie switches to it for a minute and back.
+3. Project → *Storage* → add **Neon** (free). It sets `DATABASE_URL`; the first instance to start creates the tables and loads the catalogue under a Postgres advisory lock, so parallel cold starts don't seed twice. Without it the app falls back to SQLite in `/tmp`, which is per instance and not durable.
+4. Every push to `main` redeploys.
+5. Set the repository variable `LIVE_URL` to the app URL so the `Keep alive` workflow pings it.
+
+The app is a plain ASGI app, so it also runs anywhere Docker runs (`Dockerfile`, CI builds and smoke-tests it); `render.yaml` and `scripts/deploy_hf.py` are kept for Render and Hugging Face Spaces, which now need a card or a paid plan for this kind of app.
 
 ## AI usage log
 
