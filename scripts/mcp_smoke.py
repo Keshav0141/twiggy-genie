@@ -46,7 +46,9 @@ async def main() -> None:
             await call("update_cart_item", {"dish_id": "D0001", "quantity": 2})
             print("after cart edit:", await call("place_order", {"confirmation_id": p["confirmation_id"]}))
             p = await call("preview_order")
-            o = await call("place_order", {"confirmation_id": p["confirmation_id"]})
+            print("over budget, no ack:", await call("place_order", {"confirmation_id": p["confirmation_id"]}))
+            o = await call("place_order", {"confirmation_id": p["confirmation_id"],
+                                           "budget_ack": p["requires_budget_ack"]})
             print("placed:", o["order_id"], o["status"], o["total"])
             print("track:", (await call("track_order", {"order_id": o["order_id"]}))["status"])
     await http.aclose()
