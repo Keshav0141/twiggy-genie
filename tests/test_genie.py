@@ -250,3 +250,10 @@ def test_tool_calls_on_the_last_round_are_dropped_and_code_previews(client, make
     assert "too many steps" not in text
     assert sum(e["type"] == "tool_call" and e["name"] == "search_restaurants" for e in events) == 1  # stray not run
     assert any(e["type"] == "preview" for e in events) and "yes" in text.lower()
+
+
+def test_silent_model_after_searches_gets_an_honest_reply(client, make_user, genie):
+    h = make_user(diet="veg")
+    steps = [call("search_restaurants", {"query": "chicken biryani"}), say("")]  # model ends with no text
+    _, _, text, _ = genie(h, "chicken biryani for two", steps)
+    assert "couldn't find" in text and "Done." not in text

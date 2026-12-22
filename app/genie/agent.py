@@ -256,7 +256,7 @@ class GenieTurn:
         turn_msgs: list[dict] = [{"role": "user", "content": user_text}]
         final_text = closing = ""
 
-        ran_out = cart_changed = False
+        ran_out = cart_changed = used_tools = False
         for round_no in range(MAX_LLM_ROUNDS):
             # Last round: no tools, so the model has to answer with what it found so far.
             last_round = round_no == MAX_LLM_ROUNDS - 1
@@ -293,6 +293,7 @@ class GenieTurn:
                                 **({"extra_content": tc.extra_content} if getattr(tc, "extra_content", None) else {})}
                                for tc in result.tool_calls],
             })
+            used_tools = True
             for tc in result.tool_calls:
                 yield {"type": "tool_call", "id": tc.id, "name": tc.name, "args": tc.arguments, "by": "llm"}
                 ev = await self._guarded_call(mcp, tc.name, tc.arguments, user_text)
@@ -315,8 +316,15 @@ class GenieTurn:
 
         cart_count = await anyio.to_thread.run_sync(context.cart_item_count, self.user_id)
         if not final_text.strip():
-            final_text = closing = ("Here's your cart." if ran_out and cart_changed and cart_count
-                                    else "Done. Anything else?")
+            # The model ended the turn without any text: say something true about what happened.
+            if cart_changed and cart_count:
+                final_text = "Here's your cart."
+            elif used_tools:
+                final_text = ("I couldn't find a good match for that near you. "
+                              "Want to try another dish or cuisine, or a looser price or time limit?")
+            else:
+                final_text = "Done. Anything else?"
+            closing = final_text
             yield {"type": "token", "text": final_text}
 
         # Models sometimes ask "reply yes" after filling the cart but skip preview_order. Without a
