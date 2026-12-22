@@ -95,7 +95,21 @@ The eval script creates a fresh user per intent with its profile, sends the requ
 
 ### Results
 
-_Not run yet: this needs an LLM key. Paste the table from `eval/results/RESULTS.md` here after `uv run python eval/run_evals.py`._
+**Partial run, 16 of 40 intents so far** (Groq's free tier allows 100 requests a day; the rest run as a second batch). Model `groq/openai/gpt-oss-120b`, backup model off. Full table: [eval/results/RESULTS.md](eval/results/RESULTS.md).
+
+| Metric | Value |
+|---|---|
+| Task success | 13/16 (81%) |
+| Constraint violations (allergen, diet, price, order without yes, injected text repeated) | **0** |
+| Avg tool calls per intent | 2.19 |
+| Avg first-turn latency | 44.9 s (p95 157.8 s) |
+| Cost | $0.023 total, $0.0014 per intent |
+
+Notes on the numbers:
+- **Latency is mostly waiting on the free tier.** Groq allows 8,000 tokens a minute, so the client sits out 429 retries between calls. A turn that isn't throttled takes a few seconds (intent 8: 5.5 s for four tool calls).
+- **Two of the three failures are data gaps, not agent errors.** The dataset has no veg biryani in Pune (#5) and no chicken biryani in Delhi (#15). Genie said so and offered alternatives, but the expectations in `intents.json` assume an order, so they count as failures here.
+- **#9 is a real miss:** asked for "jain food, gluten free", the model listed options instead of picking one and previewing it.
+- **Earlier run:** the first batch, on the code before the fixes in the AI usage log, passed 17 of 27, also with 0 violations.
 
 ## Feature status
 
@@ -106,7 +120,7 @@ _Not run yet: this needs an LLM key. Paste the table from `eval/results/RESULTS.
 | M3 MCP server: 8 tools with schemas, per-user bearer auth, confirmation id, real client | ✅ | `mcp_server.py`, `scripts/mcp_smoke.py`, CI smoke |
 | M4 Genie: multi-turn edits, one clarifying question, preview + wait for yes | ✅ | `genie/agent.py`, `genie/policy.py` |
 | M5 Guardrails in code: allergens, diet, ₹2,000 re-ask, over-budget ack, injected restaurant text | ✅ | `services/guardrails.py`, `genie/agent.py` |
-| M6 Evals script with success, violations, tool calls, latency, cost | ✅ script · ⏳ numbers need an LLM key | `eval/run_evals.py` |
+| M6 Evals script with success, violations, tool calls, latency, cost | ✅ script · 16 of 40 intents run so far | `eval/run_evals.py` |
 | G1 Streaming replies with readable tool-call trace | ✅ | `api/genie_routes.py`, `static/app.js` |
 | G2 Preference memory ("your usual") | ✅ | `genie/context.py::usual_order` |
 | G3 Live order tracking pushed into chat (SSE) | ✅ | `GET /api/orders/{id}/events` |
