@@ -120,6 +120,14 @@ document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () 
   $("#auth-error").textContent = "";
 }));
 
+// The seeded test accounts from the README, one click each (they hold no real data).
+document.querySelectorAll(".demo-login").forEach((b) => b.addEventListener("click", () => {
+  const f = $("#form-login");
+  f.email.value = b.dataset.email;
+  f.password.value = b.dataset.password;
+  f.requestSubmit();
+}));
+
 async function authSubmit(e, path, build) {
   e.preventDefault();
   $("#auth-error").textContent = "";
