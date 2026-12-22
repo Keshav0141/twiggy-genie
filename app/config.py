@@ -24,7 +24,9 @@ def _bool(name: str, default: bool) -> bool:
     return _env(name, default).lower() in {"1", "true", "yes", "on"}
 
 
-DATABASE_URL = _env("DATABASE_URL", f"sqlite:///{ROOT / 'twiggy.db'}")
+# On Vercel only /tmp is writable; there DATABASE_URL (Neon) is expected and SQLite is a fallback.
+_DEFAULT_SQLITE = "sqlite:////tmp/twiggy.db" if os.getenv("VERCEL") else f"sqlite:///{ROOT / 'twiggy.db'}"
+DATABASE_URL = _env("DATABASE_URL", _DEFAULT_SQLITE)
 DATA_DIR = Path(_env("DATA_DIR", ROOT / "data" / "twiggy_genie_v1"))
 
 # Confirmation ids from preview_order expire after this many seconds.

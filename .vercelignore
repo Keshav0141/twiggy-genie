@@ -1,0 +1,9 @@
+# Never upload local secrets or local state (matters for `vercel deploy` from this folder).
+.env
+.env.*
+!.env.example
+*.db
+.venv
+__pycache__
+.pytest_cache
+eval/results*

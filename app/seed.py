@@ -2,7 +2,7 @@
 
 import json
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
 from app import config
 from app.db import Base, engine, session_scope
@@ -17,7 +17,26 @@ DEMO_USERS = [
 ]
 
 
+# Any fixed number: the Postgres advisory lock that serialises first-time setup.
+_SETUP_LOCK = 727274
+
+
 def init_db() -> None:
+    """Create tables and seed once. Serverless hosts can start several instances at the same
+    moment, so on Postgres the setup runs under an advisory lock: the others wait, then find
+    everything already there."""
+    if engine.dialect.name != "postgresql":
+        _setup()
+        return
+    with engine.connect() as lock_conn:
+        lock_conn.execute(text("SELECT pg_advisory_lock(:k)"), {"k": _SETUP_LOCK})
+        try:
+            _setup()
+        finally:
+            lock_conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": _SETUP_LOCK})
+
+
+def _setup() -> None:
     Base.metadata.create_all(engine)
     with session_scope() as db:
         if not db.scalar(select(func.count()).select_from(Restaurant)):

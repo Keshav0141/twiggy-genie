@@ -23,3 +23,7 @@ dev = [
 testpaths = ["tests"]
 addopts = "-q"
 pythonpath = ["."]
+
+[tool.vercel]
+# Vercel deploys the FastAPI app as one function (see vercel.json for its limits).
+entrypoint = "app.main:app"
