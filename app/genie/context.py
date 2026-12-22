@@ -27,6 +27,13 @@ def menu_vocab() -> frozenset[str]:
     return frozenset(words - _FILLER)
 
 
+@lru_cache(maxsize=1)
+def cuisines() -> tuple[str, ...]:
+    """Cuisines in the catalogue, so Genie only ever offers ones that exist."""
+    with session_scope() as db:
+        return tuple(sorted(c for (c,) in db.execute(select(Restaurant.cuisine).distinct()).all()))
+
+
 def cart_item_count(user_id: int) -> int:
     with session_scope() as db:
         cart = db.scalar(select(Cart).where(Cart.user_id == user_id))

@@ -125,6 +125,13 @@ sequenceDiagram
 2. Otherwise the model acts. Its prompt tells it to ask when it is unsure, and the code checks still constrain what it can do.
 3. Confirmation is never the model's call: it always shows a preview, and code waits for a yes. Above ₹2,000, code asks again itself.
 
+**One eval failure and what changed.** Intent #2, *"get me a light jain lunch"* (Mumbai, Jain), failed on the first Groq run. The transcript showed five `search_restaurants` calls in a row, then *"Sorry, that took too many steps"*. The cause wasn't the model: search required every query word to appear in a dish, cuisine or restaurant name, and "light" and "lunch" appear in no menu, so every search came back empty and the model kept retrying. I changed three things, each with a test:
+1. Search drops words that occur nowhere in the catalogue, and its `note` names them ("Ignored words not found in any menu: light, lunch").
+2. An empty result now tells the caller to offer an alternative instead of searching again.
+3. The last LLM round runs without tools, so a turn always ends in an answer.
+
+#2 has passed since. The same reading of failures found more: Gemini returning tool calls on the last round when none were offered (dropped now, and code makes the preview if the cart changed), a silent turn answered "Done. Anything else?", and one scoring bug in my own eval (a curly apostrophe hid a correct refusal). The four failures left on every model are data gaps, such as no chicken biryani in Delhi, and are reported as failures rather than excused; see the README's eval results.
+
 **Guardrails, in layers:**
 
 | Threat | Server (all clients) | Genie code | Prompt |
