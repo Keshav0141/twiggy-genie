@@ -18,7 +18,53 @@ const state = {
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
-function md(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>"); }
+// Small, safe Markdown for model replies: everything is escaped first, then a few constructs
+// (headings, lists, tables, bold, italics, code) are turned into tags.
+function mdInline(t) {
+  return t
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*\w])\*(?!\s)([^*\n]+?)\*(?!\w)/g, "$1<em>$2</em>")
+    .replace(/(^|[\s(])_(?!\s)([^_\n]+?)_(?=[\s.,;:!?)]|$)/g, "$1<em>$2</em>");
+}
+function md(src) {
+  const lines = esc(src).split(/\r?\n/);
+  let html = "", list = null, para = [];
+  const flushPara = () => { if (para.length) { html += `<p>${para.map(mdInline).join("<br>")}</p>`; para = []; } };
+  const closeList = () => { if (list) { html += `</${list}>`; list = null; } };
+  const cells = (row) => row.trim().replace(/^\||\|$/g, "").split("|").map((c) => mdInline(c.trim()));
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i], t = raw.trim();
+    let m;
+    if (!t) { flushPara(); closeList(); continue; }
+    if (t.startsWith("|") && /^\|?\s*:?-{2,}/.test((lines[i + 1] || "").trim())) {
+      flushPara(); closeList();
+      const head = cells(t);
+      i += 2;
+      const rows = [];
+      while (i < lines.length && lines[i].trim().startsWith("|")) rows.push(cells(lines[i++]));
+      i--;
+      html += `<table class="md-table"><thead><tr>${head.map((c) => `<th>${c}</th>`).join("")}</tr></thead>` +
+        `<tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+      continue;
+    }
+    if ((m = t.match(/^#{1,4}\s+(.*)$/))) { flushPara(); closeList(); html += `<h4>${mdInline(m[1])}</h4>`; continue; }
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(t)) { flushPara(); closeList(); html += "<hr>"; continue; }
+    const bullet = t.match(/^[-*•]\s+(.*)$/), num = t.match(/^\d+[.)]\s+(.*)$/);
+    if (bullet || num) {
+      flushPara();
+      const kind = bullet ? "ul" : "ol";
+      if (list !== kind) { closeList(); html += `<${kind}>`; list = kind; }
+      html += `<li>${mdInline((bullet || num)[1])}</li>`;
+      continue;
+    }
+    if (list && /^\s+/.test(raw)) { html = html.replace(/<\/li>$/, `<br>${mdInline(t)}</li>`); continue; } // indented line under a list item
+    closeList();
+    para.push(t);
+  }
+  flushPara(); closeList();
+  return html;
+}
 function rupees(n) { return "₹" + Number(n || 0).toLocaleString("en-IN"); }
 
 async function api(path, { method = "GET", body } = {}) {
@@ -153,7 +199,7 @@ $("#form-profile").addEventListener("submit", async (e) => {
 function addMsg(kind, text) {
   const el = document.createElement("div");
   el.className = `msg ${kind}`;
-  el.innerHTML = md(text);
+  el.innerHTML = kind === "bot" ? md(text) : esc(text); // only the model's replies are Markdown
   $("#messages").appendChild(el);
   el.scrollIntoView({ block: "end" });
   return el;
@@ -164,21 +210,75 @@ function addTrace() {
   $("#messages").appendChild(el);
   return el;
 }
+const TOOL_LABELS = {
+  get_profile: ["👤", "Checking your profile"],
+  search_restaurants: ["🔎", "Searching restaurants"],
+  get_menu: ["📋", "Reading the menu"],
+  add_to_cart: ["🛒", "Adding to cart"],
+  update_cart_item: ["✏️", "Updating the cart"],
+  clear_cart: ["🧹", "Clearing the cart"],
+  view_cart: ["🛒", "Checking the cart"],
+  preview_order: ["🧾", "Preparing the order preview"],
+  place_order: ["✅", "Placing the order"],
+  track_order: ["🛵", "Tracking the order"],
+  list_orders: ["📦", "Looking up your orders"],
+  cancel_order: ["✖️", "Cancelling the order"],
+};
+// Tool arguments as short chips ("≤ ₹300", "spice 4+"); unset and default values are left out.
+function argChips(args) {
+  const fmt = {
+    query: (v) => `“${v}”`, cuisine: (v) => v, max_price: (v) => `≤ ${rupees(v)}`, max_eta_minutes: (v) => `≤ ${v} min`,
+    min_spice: (v) => `spice ${v}+`, max_spice: (v) => `spice ≤ ${v}`, min_rating: (v) => `★ ${v}+`, veg_only: () => "veg only",
+    sort: (v) => (v === "rating" ? null : `by ${v}`), dish_id: (v) => v, quantity: (v) => `× ${v}`, restaurant_id: (v) => v,
+    order_id: (v) => v, replace_cart: () => "replace cart", include_closed: () => "incl. closed",
+    high_value_ack: () => "₹2,000+ confirmed", budget_ack: () => "over budget OK",
+  };
+  return Object.entries(args || {})
+    .filter(([, v]) => v !== null && v !== "" && v !== false)
+    .map(([k, v]) => (fmt[k] ? fmt[k](v) : null))
+    .filter(Boolean)
+    .map((c) => `<span class="chip">${esc(c)}</span>`).join("");
+}
 function traceCall(traceEl, ev) {
   const step = document.createElement("div");
-  step.className = "step";
+  step.className = "step running";
   step.id = `step-${ev.id}`;
-  const who = ev.by === "genie" ? '<span class="by-genie">genie code →</span> ' : "";
-  step.innerHTML = `${who}<strong>${esc(ev.name)}</strong> <span class="args">${esc(JSON.stringify(ev.args))}</span><div class="res">…</div>`;
+  const [icon, label] = TOOL_LABELS[ev.name] || ["🔧", ev.name];
+  const badge = ev.by === "genie"
+    ? '<span class="badge" title="Done by Genie\'s own code, not by the AI model">by Genie\'s code</span>' : "";
+  step.innerHTML = `<div class="step-head"><span class="ico">${icon}</span><span class="label">${esc(label)}</span>${badge}` +
+    `<span class="chips">${argChips(ev.args)}</span></div><div class="res"><span class="dots"><i></i><i></i><i></i></span></div>` +
+    `<details class="raw"><summary>details</summary><code>${esc(ev.name)}(${esc(JSON.stringify(ev.args))})</code></details>`;
   traceEl.appendChild(step);
   step.scrollIntoView({ block: "end" });
 }
 function traceResult(ev) {
   const step = document.getElementById(`step-${ev.id}`);
   if (!step) return;
+  step.classList.remove("running");
   step.classList.add(ev.blocked ? "blocked" : ev.ok ? "ok" : "fail");
-  step.querySelector(".res").textContent = (ev.blocked ? "⛔ " : ev.ok ? "✓ " : "✗ ") + ev.summary;
+  step.querySelector(".res").textContent = (ev.blocked ? "⛔ Blocked: " : ev.ok ? "" : "⚠️ ") + ev.summary;
 }
+function addThinking() {
+  const el = document.createElement("div");
+  el.className = "msg bot thinking";
+  el.innerHTML = '<span class="dots"><i></i><i></i><i></i></span> Genie is thinking…';
+  $("#messages").appendChild(el);
+  el.scrollIntoView({ block: "end" });
+  return el;
+}
+// "Yes / Not yet" right under the reply that asked for it (the side panel has the same buttons).
+function addInlineConfirm(pending) {
+  const el = document.createElement("div");
+  el.className = "inline-confirm";
+  el.innerHTML = `<button class="primary">Yes, place order · ${rupees(pending.total)}</button><button>Not yet</button>`;
+  const [yes, no] = el.querySelectorAll("button");
+  yes.addEventListener("click", () => send("yes"));
+  no.addEventListener("click", () => send("not yet"));
+  $("#messages").appendChild(el);
+  el.scrollIntoView({ block: "end" });
+}
+function clearInlineConfirm() { document.querySelectorAll(".inline-confirm").forEach((e) => e.remove()); }
 
 function renderCart(cart) {
   const el = $("#cart");
@@ -257,12 +357,15 @@ async function send(text) {
   state.busy = true;
   $("#send").disabled = true;
   $("#suggestions").classList.add("hidden");
+  clearInlineConfirm();
   addMsg("user", text);
   $("#input").value = "";
 
   let trace = null;
   let bot = null;
   let replyText = "";
+  let thinking = addThinking();
+  const stopThinking = () => { if (thinking) { thinking.remove(); thinking = null; } };
   const ensureBot = () => {
     if (!bot) { bot = addMsg("bot", ""); bot.classList.add("typing"); }
     return bot;
@@ -278,6 +381,7 @@ async function send(text) {
       throw new Error(err.detail || err.message || `HTTP ${res.status}`);
     }
     await readSSE(res, (ev) => {
+      if (ev.type !== "session" && !(ev.type === "token" && !ev.text.trim() && !bot)) stopThinking();
       switch (ev.type) {
         case "session":
           state.sessionId = ev.session_id;
@@ -301,6 +405,7 @@ async function send(text) {
         case "error": addMsg("system", ev.message); break;
         case "done": {
           if (!ev.pending) renderPreview(null);
+          else addInlineConfirm(ev.pending);
           const m = ev.metrics || {};
           const meta = document.createElement("div");
           meta.className = "metrics";
@@ -315,6 +420,7 @@ async function send(text) {
   } catch (err) {
     addMsg("system", `Something went wrong: ${err.message}`);
   } finally {
+    stopThinking();
     state.busy = false;
     $("#send").disabled = false;
     $("#input").focus();
