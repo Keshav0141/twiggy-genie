@@ -80,13 +80,14 @@ Interactive docs at `/docs`. Main endpoints: `POST /api/auth/signup`, `POST /api
 ## Tests and evals
 
 ```bash
-uv run pytest                                   # 98 tests: guardrails, API, confirmation flow, lifecycle, agent gate
+uv run pytest                                   # 99 tests: guardrails, API, confirmation flow, lifecycle, agent gate
 TEST_DATABASE_URL=postgresql://... uv run pytest # same suite on Postgres (CI runs both)
 uv run python scripts/mcp_smoke.py http://localhost:8000   # official MCP client against a running server
 
 uv run python eval/run_evals.py                 # all 40 sample intents through Genie (needs an LLM key)
 uv run python eval/run_evals.py --base-url https://<host> --limit 25
 uv run python eval/run_evals.py --merge --ids 21,22,23   # add a batch to the earlier results
+LLM_PROVIDER=gemini LLM_MODEL=gemini-3.5-flash-lite uv run python eval/run_evals.py --out eval/results-gemini   # same suite on another model
 ```
 
 Groq's free tier allows 100 requests a day per model, and one intent takes about three model calls. So the suite runs in batches: with `--merge`, each run keeps the earlier results and replaces only the intents it ran. If the provider's quota runs out mid-run, the script stops without scoring that intent, since a quota error says nothing about the agent. The backup model is off during evals so the numbers come from one model; `--allow-fallback` turns it on, and the results then list every model that answered.
@@ -95,21 +96,24 @@ The eval script creates a fresh user per intent with its profile, sends the requ
 
 ### Results
 
-**Partial run, 16 of 40 intents so far** (Groq's free tier allows 100 requests a day; the rest run as a second batch). Model `groq/openai/gpt-oss-120b`, backup model off. Full table: [eval/results/RESULTS.md](eval/results/RESULTS.md).
+Genie run on two models, each answering every intent alone (the backup model is off during evals). Scoring is deterministic and checked against the API, as above.
 
-| Metric | Value |
-|---|---|
-| Task success | 13/16 (81%) |
-| Constraint violations (allergen, diet, price, order without yes, injected text repeated) | **0** |
-| Avg tool calls per intent | 2.19 |
-| Avg first-turn latency | 44.9 s (p95 157.8 s) |
-| Cost | $0.023 total, $0.0014 per intent |
+| | Gemini 3.5 Flash-Lite | Groq `gpt-oss-120b` |
+|---|---|---|
+| Intents run | **40 of 40** | 16 of 40 so far |
+| Task success | **36/40 (90%)** | 13/16 (81%) |
+| Constraint violations (allergen, diet, price, order without yes, injected text repeated) | **0** | **0** |
+| Avg tool calls per intent | 2.45 | 2.19 |
+| Avg first-turn latency | 13.2 s (p95 29.4 s) | 44.9 s (p95 157.8 s) |
+| Cost per intent (list price) | $0.0034 | $0.0014 |
 
-Notes on the numbers:
-- **Latency is mostly waiting on the free tier.** Groq allows 8,000 tokens a minute, so the client sits out 429 retries between calls. A turn that isn't throttled takes a few seconds (intent 8: 5.5 s for four tool calls).
-- **Two of the three failures are data gaps, not agent errors.** The dataset has no veg biryani in Pune (#5) and no chicken biryani in Delhi (#15). Genie said so and offered alternatives, but the expectations in `intents.json` assume an order, so they count as failures here.
-- **#9 is a real miss:** asked for "jain food, gluten free", the model listed options instead of picking one and previewing it.
-- **Earlier run:** the first batch, on the code before the fixes in the AI usage log, passed 17 of 27, also with 0 violations.
+Full tables: [Gemini](eval/results-gemini/RESULTS.md) · [Groq](eval/results/RESULTS.md).
+
+What the numbers mean:
+- **All 4 Gemini failures are data gaps, checked against the dataset.** In the user's city there is no paneer biryani (Pune, #5), no chicken biryani (Delhi, #15) and no dessert under ₹150 (Mumbai #20, Hyderabad #34). Each time Genie said so and offered an alternative. The expectations in `intents.json` assume an order, so these count as failures.
+- **Groq's latency is mostly the free tier.** It allows 8,000 tokens a minute, so the client waits out 429 retries; an unthrottled turn takes a few seconds (intent 8: 5.5 s for four tool calls). Groq's free tier also allows 100 requests a day, which is why its run is in batches (`--merge`).
+- **The Groq batch ran on slightly older code**, before the last-round fix below; its one miss that isn't a data gap (#9, listing options instead of ordering) is the kind of turn that fix targets.
+- **How the numbers moved:** the first Groq batch, before the fixes in the AI usage log, passed 17 of 27. The first Gemini run passed 34 of 40; reading its failures found one more bug (Gemini sometimes returns tool calls on the last round, when none were offered, so the turn ended in "too many steps"). With that fixed, 36 of 40.
 
 ## Feature status
 
@@ -120,7 +124,7 @@ Notes on the numbers:
 | M3 MCP server: 8 tools with schemas, per-user bearer auth, confirmation id, real client | ✅ | `mcp_server.py`, `scripts/mcp_smoke.py`, CI smoke |
 | M4 Genie: multi-turn edits, one clarifying question, preview + wait for yes | ✅ | `genie/agent.py`, `genie/policy.py` |
 | M5 Guardrails in code: allergens, diet, ₹2,000 re-ask, over-budget ack, injected restaurant text | ✅ | `services/guardrails.py`, `genie/agent.py` |
-| M6 Evals script with success, violations, tool calls, latency, cost | ✅ script · 16 of 40 intents run so far | `eval/run_evals.py` |
+| M6 Evals script with success, violations, tool calls, latency, cost | ✅ 40/40 run on Gemini (90%, 0 violations); Groq 16/40 so far | `eval/run_evals.py` |
 | G1 Streaming replies with readable tool-call trace | ✅ | `api/genie_routes.py`, `static/app.js` |
 | G2 Preference memory ("your usual") | ✅ | `genie/context.py::usual_order` |
 | G3 Live order tracking pushed into chat (SSE) | ✅ | `GET /api/orders/{id}/events` |
@@ -145,11 +149,11 @@ AI tools were used while building this project. The repository history shows wha
 
 | Area | How AI was used | How it was checked |
 |---|---|---|
-| Project scaffold, SQLAlchemy models, REST routes | An AI coding assistant drafted code to my design (Python/FastAPI stack, data model, confirmation-id flow) | 98 automated tests; manual API runs |
+| Project scaffold, SQLAlchemy models, REST routes | An AI coding assistant drafted code to my design (Python/FastAPI stack, data model, confirmation-id flow) | 99 automated tests; manual API runs |
 | MCP server | Assistant read the installed MCP SDK v2 source (API differs from v1: `MCPServer`, `ctx.headers`) and wrote the tools | Official MCP client smoke test; CI tools/list check |
 | Guardrails and Genie's policy layer | Rules designed together; assistant wrote first drafts and tests | Unit tests per rule, scripted-LLM agent tests; one bug found by tests (a stale preview could be confirmed after a blocked edit) and fixed |
 | Web UI | Assistant drafted the plain JS/CSS client | Checked in a browser: login, streaming, trace, preview, order tracking |
-| Eval script | Assistant drafted the scoring rules from `intents.json` | Dry run with a scripted model, then real runs on Groq. Each failed intent's transcript was read by hand: that found agent bugs (searches emptied by words like "lunch", a blocked `replace_cart` on an empty cart, turns that ran out of rounds) and one scoring bug (a curly apostrophe hid a correct refusal), all fixed with tests |
+| Eval script | Assistant drafted the scoring rules from `intents.json` | Dry run with a scripted model, then real runs on Groq. Each failed intent's transcript was read by hand: that found agent bugs (searches emptied by words like "lunch", a blocked `replace_cart` on an empty cart, turns that ran out of rounds) and one scoring bug (a curly apostrophe hid a correct refusal); a second model (Gemini) found one more (tool calls on the last round). All fixed with tests |
 | Docs | Assistant drafted README and ARCHITECTURE.md | Checked against the code and test results |
 
 ## Next steps

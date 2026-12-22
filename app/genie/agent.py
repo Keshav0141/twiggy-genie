@@ -256,10 +256,14 @@ class GenieTurn:
         turn_msgs: list[dict] = [{"role": "user", "content": user_text}]
         final_text = closing = ""
 
+        ran_out = cart_changed = False
         for round_no in range(MAX_LLM_ROUNDS):
             # Last round: no tools, so the model has to answer with what it found so far.
             last_round = round_no == MAX_LLM_ROUNDS - 1
             messages = [{"role": "system", "content": system}, *_trim_history(self.history), *turn_msgs]
+            if last_round:
+                messages.append({"role": "system", "content": "No more tool steps for this message. Reply to "
+                                 "the user now with what you found or did. Do not call tools."})
             result = None
             self.metrics["llm_calls"] += 1
             async for ev in self.llm.stream(messages, tools, allow_tools=not ambiguous and not last_round):
@@ -273,6 +277,11 @@ class GenieTurn:
             if result.text:
                 final_text += result.text
             closing = result.text or ""
+            if last_round and result.tool_calls:
+                # Some models (seen with Gemini) still return tool calls when none were offered.
+                # They are not run: the turn ends here and code finishes it below.
+                result.tool_calls = []
+                ran_out = True
             if not result.tool_calls:
                 break
 
@@ -291,6 +300,7 @@ class GenieTurn:
                        "summary": summarize(tc.name, ev["ok"], ev["data"], ev["error"])}
                 if ev["ok"] and (tc.name in CART_MUTATORS or tc.name == "view_cart"):
                     yield {"type": "cart", "cart": ev["data"]}
+                cart_changed |= bool(ev["ok"] and tc.name in CART_MUTATORS)
                 if ev["ok"] and tc.name == "preview_order":
                     yield {"type": "preview", "preview": ev["data"]}
                 content = (json.dumps(_compact(ev["data"]), ensure_ascii=False) if ev["ok"]
@@ -303,14 +313,17 @@ class GenieTurn:
             closing += extra
             yield {"type": "token", "text": extra}
 
+        cart_count = await anyio.to_thread.run_sync(context.cart_item_count, self.user_id)
         if not final_text.strip():
-            final_text = closing = "Done. Anything else?"
+            final_text = closing = ("Here's your cart." if ran_out and cart_changed and cart_count
+                                    else "Done. Anything else?")
             yield {"type": "token", "text": final_text}
 
         # Models sometimes ask "reply yes" after filling the cart but skip preview_order. Without a
         # preview there is no confirmation id, so the yes would do nothing: code makes the preview.
-        if (not self.state.get("pending") and CONFIRM_ASK.search(closing)
-                and await anyio.to_thread.run_sync(context.cart_item_count, self.user_id) > 0):
+        # The same when the turn ran out of steps after filling the cart.
+        if (not self.state.get("pending") and cart_count > 0
+                and (CONFIRM_ASK.search(closing) or (ran_out and cart_changed))):
             yield {"type": "tool_call", "id": "genie_preview", "name": "preview_order", "args": {}, "by": "genie"}
             ev = await self._guarded_call(mcp, "preview_order", {}, user_text)
             yield {"type": "tool_result", "id": "genie_preview", "name": "preview_order", "ok": ev["ok"],

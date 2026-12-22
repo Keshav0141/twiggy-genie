@@ -238,3 +238,15 @@ def test_last_round_has_no_tools_so_the_model_must_answer(client, make_user, gen
     _, _, text, llm = genie(h, "show me biryani", steps)
     assert [c["allow_tools"] for c in llm.calls] == [True] * 5 + [False]
     assert "too many steps" not in text
+
+
+def test_tool_calls_on_the_last_round_are_dropped_and_code_previews(client, make_user, genie):
+    h = make_user(diet="nonveg")
+    stray = lambda msgs: LLMResult(tool_calls=[ToolCall(id="s", name="search_restaurants", arguments={})])
+    steps = ([call("search_restaurants", {}), call_with("add_to_cart", first_dish_from_search)]
+             + [call("view_cart")] * 3 + [stray])  # 6th round: tools were not offered, model calls one anyway
+    _, events, text, llm = genie(h, "chicken biryani for two", steps)
+    assert llm.calls[-1]["allow_tools"] is False
+    assert "too many steps" not in text
+    assert sum(e["type"] == "tool_call" and e["name"] == "search_restaurants" for e in events) == 1  # stray not run
+    assert any(e["type"] == "preview" for e in events) and "yes" in text.lower()
