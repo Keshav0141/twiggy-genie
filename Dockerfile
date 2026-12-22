@@ -11,7 +11,8 @@ COPY app ./app
 COPY data ./data
 
 # Run as an unprivileged user
-RUN useradd --create-home twiggy && chown -R twiggy /srv
+# uid 1000 is what Hugging Face Spaces runs containers as; /srv must be writable for SQLite
+RUN useradd --create-home --uid 1000 twiggy && chown -R twiggy /srv
 USER twiggy
 
 EXPOSE 8000
