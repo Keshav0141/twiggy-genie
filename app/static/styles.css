@@ -127,6 +127,12 @@ fieldset.allergens input { width: auto; }
 .status { font-weight: 700; }
 .status.CANCELLED { color: var(--bad); }
 
+@media (max-width: 600px) {
+  .topbar { padding: 10px 12px; }
+  #who-text { display: none; } /* the profile panel below still shows it */
+  .msg { max-width: 92%; }
+  .layout { padding: 10px; }
+}
 @media (max-width: 900px) {
   .layout { grid-template-columns: 1fr; height: auto; }
   .chat { height: 70vh; }
