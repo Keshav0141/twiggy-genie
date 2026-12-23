@@ -36,6 +36,8 @@ class LLMResult:
     input_tokens: int = 0
     output_tokens: int = 0
     usage_estimated: bool = False
+    # The model tried to call a tool in a round where none were offered, and the provider refused it.
+    stray_tool_call: bool = False
 
 
 @dataclass
@@ -92,11 +94,9 @@ class OpenAICompatLLM:
             kwargs["tools"] = strip_nullable(tools) if self.provider == "gemini" else tools
             kwargs["tool_choice"] = "auto"
         kwargs["messages"] = _fit_history(messages, self.provider)
-        stream = await self.client.chat.completions.create(**kwargs)
-
         result = LLMResult()
         partial: dict[int, dict] = {}  # tool-call fragments arrive in pieces, keyed by index
-        async for chunk in stream:
+        async for chunk in self._chunks(kwargs, result):
             if getattr(chunk, "usage", None):
                 result.input_tokens = chunk.usage.prompt_tokens or 0
                 result.output_tokens = chunk.usage.completion_tokens or 0
@@ -138,6 +138,20 @@ class OpenAICompatLLM:
             result.usage_estimated = True
         yield LLMEvent(result=result)
 
+    async def _chunks(self, kwargs: dict[str, Any], result: LLMResult) -> AsyncIterator[Any]:
+        """The raw stream. Groq answers with an error when the model calls a tool in a round that
+        offered none; that ends the round (flagged on the result) instead of failing the turn."""
+        from openai import APIError
+
+        try:
+            async for chunk in await self.client.chat.completions.create(**kwargs):
+                yield chunk
+        except APIError as exc:
+            if "tools" in kwargs or not _is_stray_tool_call(exc):
+                raise
+            log.info("%s called a tool in a round without tools; ending the round", self.model)
+            result.stray_tool_call = True
+
 
 # Gemini's documented placeholder for tool calls it did not make itself (e.g. made by the main
 # model before a switch to the Gemini backup), which carry no thought_signature.
@@ -174,6 +188,11 @@ def strip_nullable(schema: Any) -> Any:
     if isinstance(schema, list):
         return [strip_nullable(s) for s in schema]
     return schema
+
+
+def _is_stray_tool_call(exc: Exception) -> bool:
+    """Groq's "Tool choice is none, but model called a tool"."""
+    return "model called a tool" in str(exc).lower()
 
 
 def _is_outage(exc: Exception) -> bool:

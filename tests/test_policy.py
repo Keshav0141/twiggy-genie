@@ -156,3 +156,42 @@ def test_history_fits_each_provider():
     gem = _fit_history(msgs, "gemini")[1]["tool_calls"]
     assert gem[0]["extra_content"] == sig and gem[1]["extra_content"] == GEMINI_FOREIGN_SIGNATURE
     assert "extra_content" in msgs[1]["tool_calls"][0]  # input not mutated
+
+
+def _refusing_llm(message, mid_stream):
+    """A real client class whose provider fails with `message`, either at once or mid-stream."""
+    from types import SimpleNamespace
+
+    from app.genie.llm import OpenAICompatLLM
+
+    error = openai.APIError(message, request=httpx.Request("POST", "https://example.invalid"), body=None)
+
+    async def failing_stream():
+        raise error
+        yield
+
+    async def create(**kwargs):
+        if mid_stream:
+            return failing_stream()
+        raise error
+
+    llm = OpenAICompatLLM(provider="groq", model="m", api_key="test")
+    llm.client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    return llm
+
+
+async def _result(llm, tools, allow_tools):
+    return [ev.result async for ev in llm.stream([], tools, allow_tools) if ev.result][-1]
+
+
+@pytest.mark.parametrize("mid_stream", [True, False])
+def test_groq_refusing_a_stray_tool_call_ends_the_round(mid_stream):
+    llm = _refusing_llm("Tool choice is none, but model called a tool", mid_stream)
+    assert anyio.run(_result, llm, [{"type": "function"}], False).stray_tool_call
+
+
+def test_other_api_errors_still_surface():
+    with pytest.raises(openai.APIError):
+        anyio.run(_result, _refusing_llm("bad request", True), [], False)
+    with pytest.raises(openai.APIError):  # tools were offered, so this is not a stray call
+        anyio.run(_result, _refusing_llm("model called a tool", True), [{"type": "function"}], True)

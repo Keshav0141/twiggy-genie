@@ -279,9 +279,9 @@ class GenieTurn:
             if result.text:
                 final_text += result.text
             closing = result.text or ""
-            if last_round and result.tool_calls:
-                # Some models (seen with Gemini) still return tool calls when none were offered.
-                # They are not run: the turn ends here and code finishes it below.
+            if last_round and (result.tool_calls or result.stray_tool_call):
+                # Some models still call tools when none were offered: Gemini returns the calls,
+                # Groq refuses them (stray_tool_call). They are not run: the turn ends here and code finishes it below.
                 result.tool_calls = []
                 ran_out = True
             if not result.tool_calls:
@@ -324,6 +324,8 @@ class GenieTurn:
             elif used_tools:
                 final_text = ("I couldn't find a good match for that near you. "
                               "Want to try another dish or cuisine, or a looser price or time limit?")
+            elif ambiguous:
+                final_text = "What are you in the mood for? A dish, a cuisine, or something like spicy or light?"
             else:
                 final_text = "Done. Anything else?"
             closing = final_text

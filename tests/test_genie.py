@@ -257,3 +257,24 @@ def test_silent_model_after_searches_gets_an_honest_reply(client, make_user, gen
     steps = [call("search_restaurants", {"query": "chicken biryani"}), say("")]  # model ends with no text
     _, _, text, _ = genie(h, "chicken biryani for two", steps)
     assert "couldn't find" in text and "Done." not in text
+
+
+def test_refused_tool_call_on_the_last_round_ends_the_turn_cleanly(client, make_user, genie):
+    h = make_user(diet="nonveg")
+    steps = [call("search_restaurants", {})] * 5 + [lambda msgs: LLMResult(stray_tool_call=True)]
+    _, events, text, _ = genie(h, "chicken biryani for two", steps)
+    assert "couldn't find" in text and not any(e["type"] == "error" for e in events)
+
+
+def test_refused_tool_call_after_filling_the_cart_still_gets_a_preview(client, make_user, genie):
+    h = make_user(diet="nonveg")
+    steps = ([call("search_restaurants", {}), call_with("add_to_cart", first_dish_from_search)]
+             + [call("view_cart")] * 3 + [lambda msgs: LLMResult(stray_tool_call=True)])
+    _, events, text, _ = genie(h, "chicken biryani for two", steps)
+    assert any(e["type"] == "preview" for e in events) and "yes" in text.lower()
+
+
+def test_vague_request_still_gets_a_question_if_the_model_only_tried_a_tool(client, make_user, genie):
+    _, _, text, llm = genie(make_user(), "something nice", [lambda msgs: LLMResult(stray_tool_call=True)])
+    assert llm.calls[0]["allow_tools"] is False
+    assert "in the mood for" in text and "Done." not in text
