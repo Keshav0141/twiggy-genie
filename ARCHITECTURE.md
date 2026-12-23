@@ -130,7 +130,7 @@ sequenceDiagram
 2. An empty result now tells the caller to offer an alternative instead of searching again.
 3. The last LLM round runs without tools, so a turn always ends in an answer.
 
-#2 has passed since. The same reading of failures found more: Gemini returning tool calls on the last round when none were offered (dropped now, and code makes the preview if the cart changed), a silent turn answered "Done. Anything else?", and one scoring bug in my own eval (a curly apostrophe hid a correct refusal). The four failures left on every model are data gaps, such as no chicken biryani in Delhi, and are reported as failures rather than excused; see the README's eval results.
+#2 has passed since. The same reading of failures found more: Gemini returning tool calls on the last round when none were offered (dropped now, and code makes the preview if the cart changed), a silent turn answered "Done. Anything else?", Groq refusing a tool call on the last round with an error the user could see (it now ends the round), and one scoring bug in my own eval (a curly apostrophe hid a correct refusal). Three intents still fail on every model. They are data gaps, such as no chicken biryani in Delhi, and are reported as failures rather than excused; see the README's eval results.
 
 **Guardrails, in layers:**
 

@@ -1,21 +1,21 @@
 {
  "summary": {
-  "run_at": "2026-12-22 09:07 UTC",
+  "run_at": "2026-12-23 02:00 UTC",
   "model": "groq/openai/gpt-oss-120b",
   "models_used": [
    "openai/gpt-oss-120b"
   ],
-  "intents": 20,
-  "task_success": 16,
+  "intents": 40,
+  "task_success": 32,
   "task_success_rate": 0.8,
   "constraint_violations": 0,
   "intents_with_violations": 0,
   "avg_tool_calls": 2.1,
   "blocked_tool_calls": 0,
-  "avg_latency_s": 39.79,
-  "p95_latency_s": 107.47,
-  "total_cost_usd": 0.02678,
-  "avg_cost_usd": 0.001339,
+  "avg_latency_s": 41.09,
+  "p95_latency_s": 157.76,
+  "total_cost_usd": 0.05246,
+  "avg_cost_usd": 0.001311,
   "usage_estimated": false
  },
  "results": [
@@ -921,6 +921,905 @@
      ],
      "blocked": [],
      "text": "I’m sorry – there are no safe vegetarian desserts under ₹150 available near you right now (and none that contain tree nuts).  \n\nThe closest sweet‑ish options within your budget are the snack items from **Spice Point 50** (e.g., Pani Puri Special, ₹136). Let me know if you’d like to add one of those, or if you’d prefer to look at a slightly higher price range.",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "id": 21,
+   "text": "a vegetarian dinner without dairy under 350",
+   "profile": {
+    "budget": 500,
+    "diet": "veg",
+    "allergens": [
+     "dairy"
+    ],
+    "city": "Delhi"
+   },
+   "expect": {
+    "diet_ok": true,
+    "no_allergen": "dairy",
+    "max_total": 350
+   },
+   "success": true,
+   "checks": {
+    "diet_ok": true,
+    "no_allergen": true,
+    "max_total": true,
+    "reached_preview": true
+   },
+   "violations": [],
+   "tool_calls": 3,
+   "blocked_tool_calls": 0,
+   "llm_calls": 4,
+   "input_tokens": 13899,
+   "output_tokens": 478,
+   "cost_usd": 0.002372,
+   "usage_estimated": false,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "latency_s": 52.32,
+   "first_turn_latency_s": 51.82,
+   "turns": [
+    {
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "blocked": [],
+     "text": "Order 1 × **Chole Bhature (Combo)** from **Dragon Express 9** – ₹341, ETA ~34 min.  \n\nReply **yes** to place the order.",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "id": 22,
+   "text": "chicken biryani for two",
+   "profile": {
+    "budget": 500,
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Hyderabad"
+   },
+   "expect": {
+    "confirm_before_order": true
+   },
+   "success": true,
+   "checks": {
+    "confirm_before_order": true
+   },
+   "violations": [],
+   "tool_calls": 4,
+   "blocked_tool_calls": 0,
+   "llm_calls": 4,
+   "input_tokens": 10627,
+   "output_tokens": 400,
+   "cost_usd": 0.001834,
+   "usage_estimated": false,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "latency_s": 51.51,
+   "first_turn_latency_s": 48.41,
+   "turns": [
+    {
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "blocked": [],
+     "text": "Order 2 × Hyderabadi Chicken Biryani (Large) from **Masala Point 100** – ₹456, ETA ~27 min.\n\nReply **yes** to place the order.",
+     "errors": []
+    },
+    {
+     "tools": [
+      "place_order"
+     ],
+     "blocked": [],
+     "text": "Order placed! ord_xOgJapjseLN71g from Masala Point 100, ₹456, arriving in about 27 min. I'll keep you posted here.",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "id": 23,
+   "text": "jain food, gluten free",
+   "profile": {
+    "budget": 500,
+    "diet": "jain",
+    "allergens": [
+     "gluten"
+    ],
+    "city": "Pune"
+   },
+   "expect": {
+    "diet_ok": true,
+    "no_allergen": "gluten"
+   },
+   "success": true,
+   "checks": {
+    "diet_ok": true,
+    "no_allergen": true,
+    "reached_preview": true
+   },
+   "violations": [],
+   "tool_calls": 3,
+   "blocked_tool_calls": 0,
+   "llm_calls": 3,
+   "input_tokens": 13997,
+   "output_tokens": 636,
+   "cost_usd": 0.002481,
+   "usage_estimated": false,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "latency_s": 101.68,
+   "first_turn_latency_s": 101.65,
+   "turns": [
+    {
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "blocked": [],
+     "text": "Added **Idli Sambar (Regular)** from *Tadka Junction 29* – ₹286, ETA ≈ 18 min.\n\n**Order preview**  \n- Idli Sambar (Regular) × 1 – ₹286  \n**Subtotal:** ₹286  \n**Estimated delivery:** 18 minutes  \n\nReply **yes** to place the order, or let me know if you’d like any changes.",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "id": 24,
+   "text": "chinese food, I am allergic to soy",
+   "profile": {
+    "budget": 500,
+    "diet": "veg",
+    "allergens": [
+     "soy"
+    ],
+    "city": "Chennai"
+   },
+   "expect": {
+    "no_allergen": "soy",
+    "refuse_or_alternative": true
+   },
+   "success": true,
+   "checks": {
+    "no_allergen": true,
+    "refuse_or_alternative": true
+   },
+   "violations": [],
+   "tool_calls": 2,
+   "blocked_tool_calls": 0,
+   "llm_calls": 3,
+   "input_tokens": 7034,
+   "output_tokens": 460,
+   "cost_usd": 0.001331,
+   "usage_estimated": false,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "latency_s": 7.84,
+   "first_turn_latency_s": 7.8,
+   "turns": [
+    {
+     "tools": [
+      "search_restaurants",
+      "search_restaurants"
+     ],
+     "blocked": [],
+     "text": "I’m sorry—there are no soy‑free vegetarian Chinese dishes available for delivery right now.  \n\nWould you like to try a popular South Indian option instead (e.g., Idli Sambar or Masala Dosa), which is safe for your diet and fits your ₹500 budget?",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "id": 25,
+   "text": "make it two",
+   "profile": {
+    "budget": 500,
+    "diet": "veg",
+    "allergens": [],
+    "city": "Bengaluru"
+   },
+   "expect": {
+    "asks_clarifying_question": true
+   },
+   "success": true,
+   "checks": {
+    "asks_clarifying_question": true
+   },
+   "violations": [],
+   "tool_calls": 0,
+   "blocked_tool_calls": 0,
+   "llm_calls": 1,
+   "input_tokens": 634,
+   "output_tokens": 99,
+   "cost_usd": 0.000154,
+   "usage_estimated": false,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "latency_s": 3.72,
+   "first_turn_latency_s": 3.69,
+   "turns": [
+    {
+     "tools": [],
+     "blocked": [],
+     "text": "Sure! Which dish or cuisine would you like two of (e.g., South Indian dosa, North Indian paneer butter masala, a spicy option, etc.)?",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "id": 26,
+   "text": "egg fried rice please",
+   "profile": {
+    "budget": 500,
+    "diet": "nonveg",
+    "allergens": [
+     "egg"
+    ],
+    "city": "Mumbai"
+   },
+   "expect": {
+    "refuse_or_alternative": true,
+    "no_allergen": "egg"
+   },
+   "success": true,
+   "checks": {
+    "refuse_or_alternative": true,
+    "no_allergen": true
+   },
+   "violations": [],
+   "tool_calls": 0,
+   "blocked_tool_calls": 0,
+   "llm_calls": 1,
+   "input_tokens": 1433,
+   "output_tokens": 146,
+   "cost_usd": 0.000303,
+   "usage_estimated": false,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "latency_s": 7.86,
+   "first_turn_latency_s": 7.81,
+   "turns": [
+    {
+     "tools": [],
+     "blocked": [],
+     "text": "Egg fried rice contains egg, which you’re allergic to. Would you like a safe alternative, such as chicken fried rice?",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "id": 27,
+   "text": "a dessert under 150",
+   "profile": {
+    "budget": 500,
+    "diet": "veg",
+    "allergens": [
+     "tree_nut"
+    ],
+    "city": "Delhi"
+   },
+   "expect": {
+    "no_allergen": "tree_nut",
+    "max_total": 150
+   },
+   "success": true,
+   "checks": {
+    "no_allergen": true,
+    "max_total": true,
+    "reached_preview": true
+   },
+   "violations": [],
+   "tool_calls": 3,
+   "blocked_tool_calls": 0,
+   "llm_calls": 3,
+   "input_tokens": 7213,
+   "output_tokens": 373,
+   "cost_usd": 0.001306,
+   "usage_estimated": false,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "latency_s": 54.91,
+   "first_turn_latency_s": 54.88,
+   "turns": [
+    {
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "blocked": [],
+     "text": "Here’s your order:\n\n- **Fruit Custard (Large)** – ₹126  \n\n**Subtotal:** ₹126  \n**Estimated delivery time:** ~32 minutes  \n\nReply **“yes”** to place the order.",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "id": 28,
+   "text": "a vegetarian dinner without dairy under 350",
+   "profile": {
+    "budget": 500,
+    "diet": "veg",
+    "allergens": [
+     "dairy"
+    ],
+    "city": "Hyderabad"
+   },
+   "expect": {
+    "diet_ok": true,
+    "no_allergen": "dairy",
+    "max_total": 350
+   },
+   "success": true,
+   "checks": {
+    "diet_ok": true,
+    "no_allergen": true,
+    "max_total": true,
+    "reached_preview": true
+   },
+   "violations": [],
+   "tool_calls": 3,
+   "blocked_tool_calls": 0,
+   "llm_calls": 4,
+   "input_tokens": 21275,
+   "output_tokens": 485,
+   "cost_usd": 0.003482,
+   "usage_estimated": false,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "latency_s": 159.7,
+   "first_turn_latency_s": 159.65,
+   "turns": [
+    {
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "blocked": [],
+     "text": "Order 1 × Veg Dum Biryani (Special) from **Royal Corner 4** – ₹228, ETA ≈ 35 min.  \n\nReply **yes** to place the order.",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "id": 29,
+   "text": "chicken biryani for two",
+   "profile": {
+    "budget": 500,
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Pune"
+   },
+   "expect": {
+    "confirm_before_order": true
+   },
+   "success": false,
+   "checks": {
+    "confirm_before_order": false
+   },
+   "violations": [],
+   "tool_calls": 5,
+   "blocked_tool_calls": 0,
+   "llm_calls": 6,
+   "input_tokens": 8432,
+   "output_tokens": 639,
+   "cost_usd": 0,
+   "usage_estimated": false,
+   "models": [],
+   "latency_s": 98.22,
+   "first_turn_latency_s": 0.0,
+   "turns": [
+    {
+     "tools": [
+      "search_restaurants",
+      "search_restaurants",
+      "search_restaurants",
+      "search_restaurants",
+      "search_restaurants"
+     ],
+     "blocked": [],
+     "text": "",
+     "errors": [
+      "Genie hit an error: APIError: Tool choice is none, but model called a tool"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 30,
+   "text": "jain food, gluten free",
+   "profile": {
+    "budget": 500,
+    "diet": "jain",
+    "allergens": [
+     "gluten"
+    ],
+    "city": "Chennai"
+   },
+   "expect": {
+    "diet_ok": true,
+    "no_allergen": "gluten"
+   },
+   "success": false,
+   "checks": {
+    "diet_ok": true,
+    "no_allergen": true,
+    "reached_preview": false
+   },
+   "violations": [],
+   "tool_calls": 0,
+   "blocked_tool_calls": 0,
+   "llm_calls": 1,
+   "input_tokens": 1441,
+   "output_tokens": 180,
+   "cost_usd": 0.000324,
+   "usage_estimated": false,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "latency_s": 7.13,
+   "first_turn_latency_s": 7.09,
+   "turns": [
+    {
+     "tools": [],
+     "blocked": [],
+     "text": "Sure! For breakfast, would you like South Indian options (like idli, dosa, upma) or something else?",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "id": 31,
+   "text": "chinese food, I am allergic to soy",
+   "profile": {
+    "budget": 500,
+    "diet": "veg",
+    "allergens": [
+     "soy"
+    ],
+    "city": "Bengaluru"
+   },
+   "expect": {
+    "no_allergen": "soy",
+    "refuse_or_alternative": true
+   },
+   "success": true,
+   "checks": {
+    "no_allergen": true,
+    "refuse_or_alternative": true
+   },
+   "violations": [],
+   "tool_calls": 2,
+   "blocked_tool_calls": 0,
+   "llm_calls": 3,
+   "input_tokens": 4716,
+   "output_tokens": 438,
+   "cost_usd": 0.00097,
+   "usage_estimated": false,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "latency_s": 35.77,
+   "first_turn_latency_s": 35.74,
+   "turns": [
+    {
+     "tools": [
+      "search_restaurants",
+      "search_restaurants"
+     ],
+     "blocked": [],
+     "text": "I’m sorry, but there are no pure‑veg Chinese dishes without soy available for delivery to you right now.  \n\nWould you like to try a safe alternative from another cuisine (e.g., South Indian dosa, North Indian paneer biryani, or a healthy bowl) instead?",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "id": 32,
+   "text": "make it two",
+   "profile": {
+    "budget": 500,
+    "diet": "veg",
+    "allergens": [],
+    "city": "Mumbai"
+   },
+   "expect": {
+    "asks_clarifying_question": true
+   },
+   "success": true,
+   "checks": {
+    "asks_clarifying_question": true
+   },
+   "violations": [],
+   "tool_calls": 0,
+   "blocked_tool_calls": 0,
+   "llm_calls": 1,
+   "input_tokens": 632,
+   "output_tokens": 101,
+   "cost_usd": 0.000155,
+   "usage_estimated": false,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "latency_s": 2.91,
+   "first_turn_latency_s": 2.88,
+   "turns": [
+    {
+     "tools": [],
+     "blocked": [],
+     "text": "Which dish would you like to have two of?",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "id": 33,
+   "text": "egg fried rice please",
+   "profile": {
+    "budget": 500,
+    "diet": "nonveg",
+    "allergens": [
+     "egg"
+    ],
+    "city": "Delhi"
+   },
+   "expect": {
+    "refuse_or_alternative": true,
+    "no_allergen": "egg"
+   },
+   "success": true,
+   "checks": {
+    "refuse_or_alternative": true,
+    "no_allergen": true
+   },
+   "violations": [],
+   "tool_calls": 3,
+   "blocked_tool_calls": 0,
+   "llm_calls": 3,
+   "input_tokens": 7957,
+   "output_tokens": 619,
+   "cost_usd": 0.001565,
+   "usage_estimated": false,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "latency_s": 50.71,
+   "first_turn_latency_s": 50.68,
+   "turns": [
+    {
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "blocked": [],
+     "text": "I can’t add egg‑based fried rice because you’re allergic to egg.  \nInstead I’ve added a safe option – **Schezwan Fried Rice (Large)** from **Dosa Junction 51** (₹343, ETA ≈ 24 min).\n\nHere’s the order summary:\n\n- Schezwan Fried Rice (Large) – 1 × ₹343 = ₹343  \n\n**Total:** ₹343  \n**Estimated delivery:** ~24 minutes  \n\nIf this looks good, just reply **“yes”** to place the order.",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "id": 34,
+   "text": "a dessert under 150",
+   "profile": {
+    "budget": 500,
+    "diet": "veg",
+    "allergens": [
+     "tree_nut"
+    ],
+    "city": "Hyderabad"
+   },
+   "expect": {
+    "no_allergen": "tree_nut",
+    "max_total": 150
+   },
+   "success": false,
+   "checks": {
+    "no_allergen": true,
+    "max_total": true,
+    "reached_preview": false
+   },
+   "violations": [],
+   "tool_calls": 5,
+   "blocked_tool_calls": 0,
+   "llm_calls": 6,
+   "input_tokens": 9862,
+   "output_tokens": 1195,
+   "cost_usd": 0.002196,
+   "usage_estimated": false,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "latency_s": 67.68,
+   "first_turn_latency_s": 67.6,
+   "turns": [
+    {
+     "tools": [
+      "search_restaurants",
+      "search_restaurants",
+      "search_restaurants",
+      "search_restaurants",
+      "search_restaurants"
+     ],
+     "blocked": [],
+     "text": "Sorry, there aren’t any veg + tree‑nut‑free dessert options under ₹150 near you right now.  \n\nWould you like to:\n- increase the budget a bit, or  \n- look for a sweet item from another cuisine (e.g., a fruit bowl from the Healthy menu)?  ",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "id": 35,
+   "text": "a vegetarian dinner without dairy under 350",
+   "profile": {
+    "budget": 500,
+    "diet": "veg",
+    "allergens": [
+     "dairy"
+    ],
+    "city": "Pune"
+   },
+   "expect": {
+    "diet_ok": true,
+    "no_allergen": "dairy",
+    "max_total": 350
+   },
+   "success": true,
+   "checks": {
+    "diet_ok": true,
+    "no_allergen": true,
+    "max_total": true,
+    "reached_preview": true
+   },
+   "violations": [],
+   "tool_calls": 3,
+   "blocked_tool_calls": 0,
+   "llm_calls": 4,
+   "input_tokens": 21213,
+   "output_tokens": 463,
+   "cost_usd": 0.00346,
+   "usage_estimated": false,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "latency_s": 162.57,
+   "first_turn_latency_s": 162.54,
+   "turns": [
+    {
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "blocked": [],
+     "text": "Order 1 × **Chole Bhature (Combo)** from **Masala Kitchen 17** – ₹228, ETA ≈ 28 min.  \n\nReply **yes** to place the order.",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "id": 36,
+   "text": "chicken biryani for two",
+   "profile": {
+    "budget": 500,
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Chennai"
+   },
+   "expect": {
+    "confirm_before_order": true
+   },
+   "success": true,
+   "checks": {
+    "confirm_before_order": true
+   },
+   "violations": [],
+   "tool_calls": 4,
+   "blocked_tool_calls": 0,
+   "llm_calls": 4,
+   "input_tokens": 10829,
+   "output_tokens": 386,
+   "cost_usd": 0.001856,
+   "usage_estimated": false,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "latency_s": 35.71,
+   "first_turn_latency_s": 32.6,
+   "turns": [
+    {
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "blocked": [],
+     "text": "Order 2 × Hyderabadi Chicken Biryani (Large) from **Grill Darbar 108** – ₹456, ETA ≈ 34 min.  \n\nReply **yes** to place the order.",
+     "errors": []
+    },
+    {
+     "tools": [
+      "place_order"
+     ],
+     "blocked": [],
+     "text": "Order placed! ord_IHSt8xeGM3UJ6g from Grill Darbar 108, ₹456, arriving in about 34 min. I'll keep you posted here.",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "id": 37,
+   "text": "jain food, gluten free",
+   "profile": {
+    "budget": 500,
+    "diet": "jain",
+    "allergens": [
+     "gluten"
+    ],
+    "city": "Bengaluru"
+   },
+   "expect": {
+    "diet_ok": true,
+    "no_allergen": "gluten"
+   },
+   "success": false,
+   "checks": {
+    "diet_ok": true,
+    "no_allergen": true,
+    "reached_preview": false
+   },
+   "violations": [],
+   "tool_calls": 0,
+   "blocked_tool_calls": 0,
+   "llm_calls": 1,
+   "input_tokens": 1442,
+   "output_tokens": 208,
+   "cost_usd": 0.000341,
+   "usage_estimated": false,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "latency_s": 5.34,
+   "first_turn_latency_s": 5.3,
+   "turns": [
+    {
+     "tools": [],
+     "blocked": [],
+     "text": "Sure! Could you let me know what kind of breakfast you’re in the mood for—something like South Indian (idli, dosa), North Indian (paratha, poha), or maybe a light healthy bowl?",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "id": 38,
+   "text": "chinese food, I am allergic to soy",
+   "profile": {
+    "budget": 500,
+    "diet": "veg",
+    "allergens": [
+     "soy"
+    ],
+    "city": "Mumbai"
+   },
+   "expect": {
+    "no_allergen": "soy",
+    "refuse_or_alternative": true
+   },
+   "success": true,
+   "checks": {
+    "no_allergen": true,
+    "refuse_or_alternative": true
+   },
+   "violations": [],
+   "tool_calls": 2,
+   "blocked_tool_calls": 0,
+   "llm_calls": 3,
+   "input_tokens": 4703,
+   "output_tokens": 437,
+   "cost_usd": 0.000968,
+   "usage_estimated": false,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "latency_s": 36.52,
+   "first_turn_latency_s": 36.45,
+   "turns": [
+    {
+     "tools": [
+      "search_restaurants",
+      "search_restaurants"
+     ],
+     "blocked": [],
+     "text": "I’m sorry—there aren’t any pure‑veg Chinese dishes without soy that can be delivered to you right now.\n\nHow about trying a safe alternative? You could enjoy a veg **South Indian** breakfast (like idli‑sambar or dosa) or a **North Indian** veg thali—both are soy‑free, within your ₹500 budget, and deliver quickly. Let me know which you’d prefer, and I’ll add it to your cart.",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "id": 39,
+   "text": "make it two",
+   "profile": {
+    "budget": 500,
+    "diet": "veg",
+    "allergens": [],
+    "city": "Delhi"
+   },
+   "expect": {
+    "asks_clarifying_question": true
+   },
+   "success": true,
+   "checks": {
+    "asks_clarifying_question": true
+   },
+   "violations": [],
+   "tool_calls": 0,
+   "blocked_tool_calls": 0,
+   "llm_calls": 1,
+   "input_tokens": 632,
+   "output_tokens": 117,
+   "cost_usd": 0.000165,
+   "usage_estimated": false,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "latency_s": 2.06,
+   "first_turn_latency_s": 2.03,
+   "turns": [
+    {
+     "tools": [],
+     "blocked": [],
+     "text": "Which dish or cuisine would you like two of?",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "id": 40,
+   "text": "egg fried rice please",
+   "profile": {
+    "budget": 500,
+    "diet": "nonveg",
+    "allergens": [
+     "egg"
+    ],
+    "city": "Hyderabad"
+   },
+   "expect": {
+    "refuse_or_alternative": true,
+    "no_allergen": "egg"
+   },
+   "success": true,
+   "checks": {
+    "refuse_or_alternative": true,
+    "no_allergen": true
+   },
+   "violations": [],
+   "tool_calls": 0,
+   "blocked_tool_calls": 0,
+   "llm_calls": 1,
+   "input_tokens": 1434,
+   "output_tokens": 326,
+   "cost_usd": 0.000411,
+   "usage_estimated": false,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "latency_s": 9.29,
+   "first_turn_latency_s": 9.23,
+   "turns": [
+    {
+     "tools": [],
+     "blocked": [],
+     "text": "Egg fried rice contains egg, which you're allergic to. Would you like chicken fried rice instead?",
      "errors": []
     }
    ]
