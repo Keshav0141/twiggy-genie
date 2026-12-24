@@ -9,7 +9,7 @@ from functools import lru_cache
 from sqlalchemy import select
 
 from app.db import session_scope
-from app.models import Cart, Dish, Order, Restaurant, User
+from app.models import Cart, Dish, GroupOrder, Order, Restaurant, User
 from app.services import catalog
 
 _FILLER = {"regular", "special", "combo", "half", "full", "plate", "with", "style", "house", "fresh"}
@@ -56,7 +56,11 @@ def usual_order(user_id: int) -> str | None:
     """'Your usual': the restaurant and dishes the user orders most (G2 preference memory)."""
     with session_scope() as db:
         orders = db.scalars(
-            select(Order).where(Order.user_id == user_id, Order.status != "CANCELLED").order_by(Order.placed_at.desc()).limit(20)
+            select(Order).where(
+                Order.user_id == user_id, Order.status != "CANCELLED",
+                # A group order is what the friends like, not this user's usual.
+                Order.id.not_in(select(GroupOrder.order_id).where(GroupOrder.order_id.is_not(None))),
+            ).order_by(Order.placed_at.desc()).limit(20)
         ).all()
         if not orders:
             return None

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Group order · Twiggy Genie</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="logo">T</span> Twiggy <span class="genie">Genie</span></a>
+  </header>
+
+  <main class="group">
+    <section id="intro" class="card">
+      <h1 id="title">Loading the group order…</h1>
+      <p id="subtitle" class="muted"></p>
+      <div id="share" class="share hidden">
+        <input id="link" readonly aria-label="Link to share">
+        <button id="copy" class="primary">Copy link</button>
+      </div>
+    </section>
+
+    <section id="join-card" class="card hidden">
+      <h2>Join</h2>
+      <form id="form-join" class="form">
+        <div class="row">
+          <label>Your name <input name="name" required maxlength="40" autocomplete="given-name"></label>
+          <label>Diet <select name="diet" class="diet-select"></select></label>
+        </div>
+        <fieldset class="allergens"><legend>Allergies</legend></fieldset>
+        <p class="muted small">You'll only see dishes that are safe for you. Your diet and allergies aren't shown to the others.</p>
+        <button class="primary" type="submit">See the menu</button>
+      </form>
+    </section>
+
+    <p id="error" class="error" role="alert"></p>
+
+    <div id="columns" class="group-columns">
+      <section id="menu-card" class="card hidden">
+        <h2>Menu</h2>
+        <input id="filter" type="search" placeholder="Search dishes" aria-label="Search dishes">
+        <p id="hidden-note" class="muted small"></p>
+        <div id="menu"></div>
+      </section>
+
+      <div class="group-side">
+        <section id="people-card" class="card cart hidden">
+          <h2>Everyone's picks</h2>
+          <div id="people"></div>
+        </section>
+        <section id="host-card" class="card hidden">
+          <h2>Place the order</h2>
+          <div id="review"></div>
+          <div class="actions">
+            <button id="review-btn" class="primary">Review order</button>
+            <button id="cancel-btn">Cancel group order</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script src="/static/common.js"></script>
+  <script src="/static/group.js"></script>
+</body>
+</html>

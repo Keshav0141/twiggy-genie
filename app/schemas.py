@@ -156,6 +156,50 @@ class OrderList(BaseModel):
     orders: list[OrderOut]
 
 
+class GroupItemOut(BaseModel):
+    dish_id: str
+    name: str
+    unit_price: int
+    quantity: int
+    line_total: int
+
+
+class GroupMemberOut(BaseModel):
+    """What everyone with the link sees. Diet and allergens stay private to each person."""
+
+    name: str
+    is_host: bool
+    is_you: bool
+    items: list[GroupItemOut]
+    subtotal: int
+
+
+class GroupOut(BaseModel):
+    code: str
+    status: Literal["open", "placed", "cancelled", "expired"]
+    restaurant_id: str
+    restaurant_name: str
+    host_name: str
+    members: list[GroupMemberOut]
+    item_count: int
+    total: int
+    you_are_host: bool
+    joined: bool
+    expires_at: datetime
+    order_status: OrderStatus | None = None
+    order_id: str | None = Field(default=None, description="Host only")
+
+
+class GroupMenuOut(BaseModel):
+    dishes: list[DishOut] = Field(description="Only dishes this member can have")
+    hidden_count: int = Field(description="Dishes left out because of their diet or allergens")
+
+
+class GroupJoinOut(BaseModel):
+    member_key: str = Field(description="Send as X-Group-Key; shown once")
+    group: GroupOut
+
+
 # --- REST request bodies -------------------------------------------------------------------
 
 
@@ -207,6 +251,12 @@ class AddToCartIn(BaseModel):
 
 class UpdateCartItemIn(BaseModel):
     quantity: int = Field(ge=0)
+
+
+class GroupJoinIn(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+    diet: str = "veg"
+    allergens: list[str] = Field(default_factory=list)
 
 
 class PlaceOrderIn(BaseModel):

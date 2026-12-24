@@ -51,3 +51,6 @@ EVAL_TOKEN_ENABLED = _bool("EVAL_TOKEN_ENABLED", True)
 SEED_DEMO_USERS = _bool("SEED_DEMO_USERS", True)
 TOKEN_TTL_DAYS = _int("TOKEN_TTL_DAYS", 30)
 MAX_QTY_PER_ITEM = _int("MAX_QTY_PER_ITEM", 50)
+# Group orders: how long a shared link takes new dishes, and how many people can join.
+GROUP_TTL_SECONDS = _int("GROUP_TTL_SECONDS", 3 * 3600)
+GROUP_MAX_MEMBERS = _int("GROUP_MAX_MEMBERS", 20)

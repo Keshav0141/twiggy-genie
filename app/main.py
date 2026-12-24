@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api.genie_routes import router as genie_router
+from app.api.group_routes import router as group_router
 from app.api.routes import router
 from app.config import ROOT
 from app.errors import TwiggyError
@@ -50,6 +51,7 @@ def health():
 
 app.include_router(router)
 app.include_router(genie_router)
+app.include_router(group_router)
 
 STATIC = ROOT / "app" / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
@@ -58,6 +60,11 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 @app.get("/", include_in_schema=False)
 def genie_page():
     return FileResponse(STATIC / "index.html")
+
+
+@app.get("/g/{code}", include_in_schema=False)
+def group_page(code: str):
+    return FileResponse(STATIC / "group.html")
 
 
 # Last, so /api routes match first; the MCP app answers /mcp.

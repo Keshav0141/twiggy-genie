@@ -127,6 +127,27 @@ fieldset.allergens input { width: auto; }
 .status { font-weight: 700; }
 .status.CANCELLED { color: var(--bad); }
 
+.group-btn { display: block; width: 100%; margin-top: 10px; text-align: center; }
+a.group-btn { border: 1px solid var(--brand); color: var(--brand); border-radius: 8px; padding: 8px 14px; text-decoration: none; }
+a.brand { color: inherit; text-decoration: none; }
+.group { display: grid; gap: 14px; max-width: 1000px; margin: 0 auto; padding: 16px; }
+.group p { margin: 6px 0; }
+.group .error { min-height: 0; margin: 0; position: sticky; top: 64px; z-index: 1; background: #fdf1f0; border-radius: 8px; padding: 10px 12px; }
+.group .error:empty { display: none; }
+.group table.cart { width: 100%; border-collapse: collapse; font-size: 14px; }
+.share { display: flex; gap: 8px; margin-top: 10px; }
+.share button { white-space: nowrap; }
+.group-columns { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; align-items: start; }
+.group-columns > .card.hidden + .group-side { grid-column: 1 / -1; }
+.group-side { display: grid; gap: 14px; }
+.dish { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding: 10px 0; }
+.dish:first-child { border-top: 0; }
+.qty { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.person { border-top: 1px solid var(--line); padding: 8px 0; }
+.person:first-child { border-top: 0; padding-top: 0; }
+.person-head { display: flex; gap: 6px; align-items: center; overflow-wrap: anywhere; }
+.person-head .num { margin-left: auto; }
+
 @media (max-width: 600px) {
   .topbar { padding: 10px 12px; }
   #who-text { display: none; } /* the profile panel below still shows it */
@@ -137,4 +158,6 @@ fieldset.allergens input { width: auto; }
   .layout { grid-template-columns: 1fr; height: auto; }
   .chat { height: 70vh; }
   .row { grid-template-columns: 1fr; }
+  .group-columns { grid-template-columns: 1fr; }
+  .actions { flex-wrap: wrap; }
 }

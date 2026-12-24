@@ -173,3 +173,57 @@ class GenieSession(Base):
     state: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+class GroupOrder(Base):
+    """A shared cart: the host opens it, friends add dishes from the link /g/<id>. It has its own
+    `version` like Cart, and only the host can preview and place it."""
+
+    __tablename__ = "group_orders"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)  # random; knowing it lets you join
+    host_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    restaurant_id: Mapped[str] = mapped_column(ForeignKey("restaurants.id"))
+    status: Mapped[str] = mapped_column(String(12), default="open")  # open | placed | cancelled
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    # The one preview that may be placed, and the version it showed the host.
+    preview_id: Mapped[str | None] = mapped_column(ForeignKey("order_previews.id"))
+    preview_version: Mapped[int | None] = mapped_column(Integer)
+    order_id: Mapped[str | None] = mapped_column(ForeignKey("orders.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+
+    host: Mapped[User] = relationship()
+    members: Mapped[list["GroupMember"]] = relationship(
+        back_populates="group", cascade="all, delete-orphan", order_by="GroupMember.id"
+    )
+
+
+class GroupMember(Base):
+    """Someone in a group order, with their own diet and allergens. Friends need no account: their
+    browser holds a random key, stored here as SHA-256. The host's row has a user_id instead."""
+
+    __tablename__ = "group_members"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    group_id: Mapped[str] = mapped_column(ForeignKey("group_orders.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(40))
+    diet: Mapped[str] = mapped_column(String(16))
+    allergens: Mapped[list[str]] = mapped_column(JSON, default=list)
+    key_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+
+    group: Mapped[GroupOrder] = relationship(back_populates="members")
+    items: Mapped[list["GroupItem"]] = relationship(cascade="all, delete-orphan", order_by="GroupItem.id")
+
+
+class GroupItem(Base):
+    __tablename__ = "group_items"
+    __table_args__ = (UniqueConstraint("member_id", "dish_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    member_id: Mapped[int] = mapped_column(ForeignKey("group_members.id", ondelete="CASCADE"), index=True)
+    dish_id: Mapped[str] = mapped_column(ForeignKey("dishes.id"))
+    quantity: Mapped[int] = mapped_column(Integer)
+
+    dish: Mapped[Dish] = relationship()

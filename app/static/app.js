@@ -1,12 +1,8 @@
-// Twiggy Genie web client: plain JS, no build step.
+// Twiggy Genie web client: plain JS, no build step. Shared helpers are in common.js.
 // All server text is inserted with textContent or escaped first (restaurant data is untrusted).
 
-const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"];
-const DIETS = [["veg", "Vegetarian"], ["jain", "Jain"], ["eggetarian", "Eggetarian"], ["nonveg", "Non-veg"]];
-const ALLERGENS = ["peanut", "tree_nut", "dairy", "gluten", "soy", "egg", "shellfish"];
 const LIFECYCLE = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
 
-const $ = (sel) => document.querySelector(sel);
 const state = {
   token: localStorage.getItem("twiggy_token"),
   sessionId: localStorage.getItem("twiggy_session"),
@@ -15,9 +11,6 @@ const state = {
 };
 
 // ---------- helpers ----------
-function esc(s) {
-  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-}
 // Small, safe Markdown for model replies: everything is escaped first, then a few constructs
 // (headings, lists, tables, bold, italics, code) are turned into tags.
 function mdInline(t) {
@@ -65,7 +58,6 @@ function md(src) {
   flushPara(); closeList();
   return html;
 }
-function rupees(n) { return "₹" + Number(n || 0).toLocaleString("en-IN"); }
 
 async function api(path, { method = "GET", body } = {}) {
   const res = await fetch(path, {
@@ -98,14 +90,6 @@ async function readSSE(res, onEvent) {
 }
 
 // ---------- forms setup ----------
-function fillSelects() {
-  document.querySelectorAll(".city-select").forEach((s) => (s.innerHTML = CITIES.map((c) => `<option>${c}</option>`).join("")));
-  document.querySelectorAll(".diet-select").forEach((s) => (s.innerHTML = DIETS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")));
-  document.querySelectorAll("fieldset.allergens").forEach((f) => {
-    f.insertAdjacentHTML("beforeend", ALLERGENS.map((a) =>
-      `<label><input type="checkbox" name="allergens" value="${a}"> ${a.replace("_", " ")}</label>`).join(""));
-  });
-}
 function formData(form) {
   const fd = new FormData(form);
   const out = Object.fromEntries([...fd.entries()].filter(([k]) => k !== "allergens"));
@@ -171,6 +155,7 @@ async function enterApp() {
     w.classList.remove("hidden");
   }
 
+  await loadGroup();
   renderCart(await api("/api/cart"));
   await loadOrders();
   if (state.sessionId) {
@@ -290,6 +275,7 @@ function clearInlineConfirm() { document.querySelectorAll(".inline-confirm").for
 
 function renderCart(cart) {
   const el = $("#cart");
+  $("#group-start").classList.toggle("hidden", !cart?.items?.length || !!state.group);
   if (!cart || !cart.items || !cart.items.length) { el.innerHTML = '<p class="muted">Empty</p>'; return; }
   el.innerHTML = `<div class="small muted">${esc(cart.restaurant_name || "")}${cart.eta_minutes ? ` · ~${cart.eta_minutes} min` : ""}</div>
     <table>${cart.items.map((i) => `<tr><td>${i.quantity} × ${esc(i.name)}<div class="small muted">${esc(i.dish_id)}</div></td>
@@ -310,6 +296,20 @@ function renderPreview(p) {
 }
 $("#yes").addEventListener("click", () => send("yes"));
 $("#no").addEventListener("click", () => send("not yet"));
+
+// ---------- group order ----------
+// The cart becomes a shared one; friends and the host continue on its own page, /g/<code>.
+async function loadGroup() {
+  state.group = await api("/api/groups/current");
+  $("#group-open").classList.toggle("hidden", !state.group);
+  if (state.group) $("#group-open").href = `/g/${encodeURIComponent(state.group.code)}`;
+}
+$("#group-start").addEventListener("click", async () => {
+  try {
+    const group = await api("/api/groups", { method: "POST" });
+    location.href = `/g/${encodeURIComponent(group.code)}`;
+  } catch (err) { addMsg("system", err.message); }
+});
 
 // ---------- orders ----------
 function orderHtml(o) {
