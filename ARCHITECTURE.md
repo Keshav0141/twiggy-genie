@@ -43,12 +43,14 @@ flowchart LR
 | `app/services/catalog.py` | Search with filters, menus, haversine distance, ETA = prep + travel, open/closed rules. |
 | `app/services/cart.py` | One cart per user, one restaurant per cart, guardrail check on every add, `version` bumped on every change. |
 | `app/services/orders.py` | `preview_order` issues a confirmation id; `place_order` consumes it; lifecycle simulator; track and cancel. |
+| `app/services/groups.py` | Group orders: shared cart, per-person guardrails, host-only preview and place. |
 | `app/services/users.py` | scrypt password hashes, opaque bearer tokens (SHA-256 stored), profiles, eval users. |
 | `app/api/routes.py` | REST endpoints, including the required `POST /api/eval/token`. |
 | `app/mcp_server.py` | MCP tools (official Python SDK v2, `MCPServer`), stateless Streamable HTTP, typed output schemas, bearer auth. |
 | `app/genie/` | Agent loop (`agent.py`), deterministic policy (`policy.py`), MCP client bridge, LLM adapter, prompt context. |
+| `app/api/group_routes.py` | Group order endpoints: guests use a per-group key, the host their normal token. |
 | `app/api/genie_routes.py` | SSE chat endpoint, chat history, live order-status stream. |
-| `app/static/` | Plain HTML/CSS/JS client: login, chat with tool trace, live cart, preview card, order tracker, voice. |
+| `app/static/` | Plain HTML/CSS/JS client: login, chat with tool trace, live cart, preview card, order tracker, voice; group order page at `/g/<code>`. |
 | `eval/run_evals.py` | Runs the sample intents through Genie and scores them deterministically. |
 
 ## Data model
@@ -64,6 +66,10 @@ erDiagram
     ORDERS ||--o{ ORDER_ITEMS : contains
     RESTAURANTS ||--o{ DISHES : serves
     USERS ||--o{ GENIE_SESSIONS : chats
+    USERS ||--o{ GROUP_ORDERS : hosts
+    GROUP_ORDERS ||--|{ GROUP_MEMBERS : has
+    GROUP_MEMBERS ||--o{ GROUP_ITEMS : picks
+    GROUP_ORDERS ||--o| ORDERS : becomes
 
     USERS { int id PK; string email UK; string password_hash; string diet; json allergens; int budget; string city; float lat; float lng }
     API_TOKENS { int id PK; int user_id FK; string token_hash UK; datetime expires_at }
@@ -75,6 +81,9 @@ erDiagram
     ORDERS { string id PK "ord_..."; int user_id FK; string confirmation_id UK; int total; string status; string delivery_address; datetime placed_at }
     ORDER_ITEMS { int id PK; string order_id FK; string dish_id; int unit_price; int quantity }
     GENIE_SESSIONS { string id PK; int user_id FK; json messages; json state }
+    GROUP_ORDERS { string id PK "link code"; int host_id FK; string restaurant_id FK; string status; int version; string preview_id FK; int preview_version; string order_id FK; datetime expires_at }
+    GROUP_MEMBERS { int id PK; string group_id FK; int user_id "host only"; string name; string diet; json allergens; string key_hash UK }
+    GROUP_ITEMS { int id PK; int member_id FK; string dish_id FK; int quantity }
 ```
 
 **Per-user isolation:** every cart, preview, order and chat row has `user_id`. Services always load them as "this id AND owned by the caller", and answer "not found" for someone else's id. So the same error comes back whether a row doesn't exist or belongs to another user, and nobody can probe for other users' ids. The user always comes from the bearer token, never from a request body or tool argument.
@@ -88,6 +97,16 @@ erDiagram
 3. `preview_order` validates the whole cart again and stores an `order_previews` row: a random `cnf_` id tied to the user, the cart `version`, a snapshot of items and total, and `expires_at` (10 min).
 4. `place_order(confirmation_id)` succeeds only if that row exists, **belongs to the caller**, is **unused**, **unexpired**, the cart **version is unchanged**, and, above ₹2,000, `high_value_ack=true`. Above the user's profile budget it also needs `budget_ack=true`, checked against the budget at that moment (not at preview time), so lowering the budget after a preview still counts. The restaurant's open status and the guardrails are checked once more. The order is created from the snapshot, the preview is marked used, and the cart is emptied, all in one transaction. `orders.confirmation_id` is UNIQUE, so two concurrent calls with the same id can't both succeed.
 5. Status is a pure function of time since placing (`SIM_STAGE_SECONDS` per stage), computed when read: PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED. Cancelling is allowed only while PLACED or ACCEPTED.
+
+### A group order
+
+1. The host fills a cart as usual and clicks **Order with friends**. The cart moves into a `group_orders` row, which fixes the restaurant, and the host shares `/g/<code>`.
+2. A friend opens the link and gives a name, diet and allergens. No account: their browser gets a random key (only its SHA-256 is stored) that can edit their own picks and nothing else. Others see names and dishes, never someone's diet or allergens.
+3. Every dish is checked against **the person who picked it**, when added and again at preview and placing. So a vegetarian host can pay for a friend's chicken, but a friend with a peanut allergy can't pick a peanut dish.
+4. Only the host can preview and place, through the same functions as a normal order (`issue_preview`, `load_preview`, `check_acks`, `create_order`), so confirmation ids, the ₹2,000 rule and the budget rule all apply. Any edit bumps the group's `version` under a row lock, so the host can't confirm picks they haven't seen.
+5. A group preview is stored with cart version -1, so the normal `place_order` can never accept it, and the group endpoint accepts only the group's own latest preview.
+
+Guest names are free text typed by strangers, so they never go into order rows, which Genie's model can read through `track_order`.
 
 ### A Genie turn
 
