@@ -139,6 +139,7 @@ class GenieTurn:
 
     async def _guarded_call(self, mcp: TwiggyMCP, name: str, args: dict, user_text: str) -> dict:
         """Run one tool call through Genie's code checks. Returns a trace event."""
+        args = {k: v for k, v in args.items() if v is not None}  # null means "not given"
         blocked = self._precheck(name, args, user_text)
         if blocked is None and name in {"add_to_cart", "update_cart_item"}:
             blocked = await anyio.to_thread.run_sync(self._constraint_check, name, args)

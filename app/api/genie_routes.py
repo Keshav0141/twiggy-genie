@@ -94,6 +94,8 @@ def _describe_error(exc: BaseException) -> str:
         return f"The language model returned an error ({cause.status_code}). Please try again."
     if isinstance(cause, openai.APIConnectionError):
         return "Couldn't reach the language model. Please try again."
+    if isinstance(cause, openai.APIError):  # reported in the middle of the stream, so it has no status code
+        return "The language model returned an error. Please try again."
     return f"Genie hit an error: {type(cause).__name__}: {cause}"
 
 

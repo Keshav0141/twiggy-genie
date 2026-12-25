@@ -61,35 +61,38 @@ async def connect(token: str, asgi_app=None):
         await http.aclose()
 
 
-def _simplify_schema(schema: Any, nullable: bool = True) -> Any:
+def _simplify_schema(schema: Any) -> Any:
     """Make Pydantic JSON schemas palatable to every provider's function-calling: drop titles and
-    defaults, and flatten Optional[X] (anyOf X|null). With nullable, the result still accepts null
-    (type [X, "null"]): models often send null for an unused optional argument, and providers that
-    validate tool calls against the schema (Groq) reject the whole call if null isn't allowed."""
+    defaults, and flatten Optional[X] (anyOf X|null) to X."""
     if isinstance(schema, dict):
         if "anyOf" in schema:
             options = [o for o in schema["anyOf"] if o.get("type") != "null"]
-            had_null = len(options) < len(schema["anyOf"])
             if len(options) == 1:
-                merged = {**{k: v for k, v in schema.items() if k != "anyOf"}, **options[0]}
-                merged = _simplify_schema(merged, nullable)
-                if had_null and nullable and isinstance(merged.get("type"), str):
-                    merged["type"] = [merged["type"], "null"]
-                    if "enum" in merged:
-                        merged["enum"] = [*merged["enum"], None]
-                return merged
-        return {k: _simplify_schema(v, nullable) for k, v in schema.items() if k not in {"title", "default"}}
+                return _simplify_schema({**{k: v for k, v in schema.items() if k != "anyOf"}, **options[0]})
+        return {k: _simplify_schema(v) for k, v in schema.items() if k not in {"title", "default"}}
     if isinstance(schema, list):
-        return [_simplify_schema(s, nullable) for s in schema]
+        return [_simplify_schema(s) for s in schema]
     return schema
 
 
-def to_llm_tools(tools: list[Any], exclude: set[str], nullable: bool = True) -> list[dict]:
+def _accept_null(prop: dict) -> dict:
+    """Models often send null for an argument they don't need, and Groq rejects the whole call unless
+    the schema allows it. Genie drops the nulls before it calls the tool."""
+    if isinstance(prop.get("type"), str):
+        prop = {**prop, "type": [prop["type"], "null"]}
+    if "enum" in prop:
+        prop = {**prop, "enum": [*prop["enum"], None]}
+    return prop
+
+
+def to_llm_tools(tools: list[Any], exclude: set[str]) -> list[dict]:
     out = []
     for t in tools:
         if t.name in exclude:
             continue
-        params = _simplify_schema(t.input_schema or {"type": "object", "properties": {}}, nullable)
-        params.setdefault("properties", {})
+        params = _simplify_schema(t.input_schema or {"type": "object"})
+        required = params.get("required", [])
+        params["properties"] = {name: prop if name in required else _accept_null(prop)
+                                for name, prop in params.get("properties", {}).items()}
         out.append({"type": "function", "function": {"name": t.name, "description": t.description or "", "parameters": params}})
     return out

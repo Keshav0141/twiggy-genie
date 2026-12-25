@@ -4,6 +4,8 @@ chat-stated limits, ask-vs-act), not the model's taste. The full path runs: SSE 
 
 import json
 
+import httpx
+import openai
 import pytest
 from sqlalchemy import func, select
 
@@ -159,6 +161,30 @@ def test_cart_edit_after_preview_needs_new_preview(client, make_user, genie):
           session_id=sid)
     _, _, text, _ = genie(h, "yes", [say("Let me prepare the preview again.")], session_id=sid)
     assert order_count(h, client) == 0  # the old preview no longer counts
+
+
+def test_null_arguments_mean_not_given(client, make_user, genie):
+    h = make_user(diet="nonveg")
+    steps = [call("search_restaurants", {"query": "biryani", "sort": None, "limit": None, "veg_only": None}),
+             call_with("add_to_cart", lambda msgs: {**first_dish_from_search(msgs), "quantity": None, "replace_cart": None}),
+             call("preview_order"), say("ok")]
+    _, events, _, _ = genie(h, "a biryani", steps)
+    assert all(e["ok"] for e in events if e["type"] == "tool_result")
+    assert any(e["type"] == "preview" for e in events)
+
+
+def test_provider_errors_are_not_shown_raw(client, make_user, genie):
+    def fail(msgs):
+        raise openai.APIError("Tool call validation failed: [`/sort`: expected string]",
+                              request=httpx.Request("POST", "https://example.invalid"), body=None)
+
+    r = make_user()
+    app.dependency_overrides[get_llm] = lambda: ScriptedLLM([fail])
+    try:
+        text = client.post("/api/genie/chat", json={"message": "a biryani"}, headers=r).text
+    finally:
+        app.dependency_overrides.pop(get_llm, None)
+    assert "Please try again" in text and "validation" not in text
 
 
 def test_chat_stated_allergen_is_enforced(client, make_user, genie):

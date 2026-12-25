@@ -195,6 +195,11 @@ def _is_stray_tool_call(exc: Exception) -> bool:
     return "model called a tool" in str(exc).lower()
 
 
+def _is_rejected_tool_call(exc: Exception) -> bool:
+    """Groq checks its own model's tool calls against the schema and fails the request if one doesn't fit."""
+    return getattr(exc, "code", None) == "tool_use_failed" or "tool call validation failed" in str(exc).lower()
+
+
 def _is_outage(exc: Exception) -> bool:
     """Rate limited, unreachable, timed out or a 5xx: worth trying the backup. A 400 is not."""
     import openai
@@ -207,7 +212,8 @@ class FallbackLLM:
     """Main provider first; on a rate limit or outage, the same call goes to the backup. A switch
     only happens before any text was streamed, so a reply is never half one model, half another.
     After an outage the backup is used for COOLDOWN_SECONDS without asking the main one again, so a
-    slow failure (a timeout) is not paid on every round."""
+    slow failure (a timeout) is not paid on every round. A malformed tool call from the main model
+    also goes to the backup, but only for that call."""
 
     COOLDOWN_SECONDS = 60
 
@@ -228,9 +234,11 @@ class FallbackLLM:
                     yield ev
                 return
             except Exception as exc:
-                if not _is_outage(exc) or sent_text:
+                outage = _is_outage(exc)
+                if sent_text or not (outage or _is_rejected_tool_call(exc)):
                     raise
-                self._primary_down_until = time.monotonic() + self.COOLDOWN_SECONDS
+                if outage:
+                    self._primary_down_until = time.monotonic() + self.COOLDOWN_SECONDS
                 log.warning("%s unavailable (%s); using backup %s", self.primary.model, type(exc).__name__,
                             self.backup.model)
         self.last_used = self.backup

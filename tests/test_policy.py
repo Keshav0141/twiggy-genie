@@ -145,18 +145,22 @@ def test_blank_env_values_fall_back_to_defaults(monkeypatch):
 
 
 def test_optional_tool_args_accept_null_for_strict_providers():
-    from app.genie.mcp_client import _simplify_schema
+    from types import SimpleNamespace
 
-    schema = {"type": "object", "properties": {
+    from app.genie.mcp_client import to_llm_tools
+
+    schema = {"type": "object", "required": ["dish_id"], "properties": {
         "cuisine": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": None, "title": "Cuisine"},
-        "sort": {"anyOf": [{"type": "string", "enum": ["eta", "price"]}, {"type": "null"}]},
-        "query": {"type": "string", "title": "Query"},
+        "sort": {"type": "string", "enum": ["eta", "price"], "default": "eta"},  # a default, but not Optional
+        "limit": {"type": "integer", "minimum": 1, "default": 8},
+        "dish_id": {"type": "string", "title": "Dish Id"},
     }}
-    out = _simplify_schema(schema)["properties"]
+    tool = SimpleNamespace(name="t", description="d", input_schema=schema)
+    out = to_llm_tools([tool], exclude=set())[0]["function"]["parameters"]["properties"]
     assert out["cuisine"] == {"type": ["string", "null"]}
     assert out["sort"] == {"type": ["string", "null"], "enum": ["eta", "price", None]}
-    assert out["query"] == {"type": "string"}
-    assert _simplify_schema(schema, nullable=False)["properties"]["cuisine"] == {"type": "string"}
+    assert out["limit"] == {"type": ["integer", "null"], "minimum": 1}
+    assert out["dish_id"] == {"type": "string"}  # required: null would be a mistake
 
 
 # --- LLM fallback ---------------------------------------------------------------------------
@@ -197,6 +201,16 @@ def test_fallback_on_rate_limit_then_cooldown():
     assert anyio.run(_collect, llm) == "from backup" and llm.last_used is backup
     anyio.run(_collect, llm)
     assert main.calls == 1 and backup.calls == 2  # cooling down: main not asked again
+
+
+def test_malformed_tool_call_goes_to_the_backup_for_that_call_only():
+    rejected = openai.APIError("Tool call validation failed: [`/sort`: expected string, but got null]",
+                               request=httpx.Request("POST", "https://example.invalid"), body={"code": "tool_use_failed"})
+    main, backup = _FakeLLM("groq-model", fail=rejected), _FakeLLM("gemini-model", text="from backup")
+    llm = FallbackLLM(main, backup)
+    assert anyio.run(_collect, llm) == "from backup"
+    main.fail = None
+    assert anyio.run(_collect, llm) == "hi" and llm.last_used is main  # no cooldown: the main model is fine
 
 
 def test_no_fallback_for_other_errors_or_after_text():
