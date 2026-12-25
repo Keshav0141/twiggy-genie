@@ -1,8 +1,10 @@
 import pytest
 
-from app.genie.policy import Constraints, extract_constraints, is_affirmative, looks_ambiguous
+from app.genie.policy import (Constraints, extract_constraints, is_affirmative, leaves_pick_to_genie,
+                              looks_ambiguous)
 
-VOCAB = {"paneer", "biryani", "dosa", "dessert", "chinese", "prawn", "curry", "rice", "fried"}
+VOCAB = {"paneer", "biryani", "dosa", "dessert", "chinese", "prawn", "curry", "rice", "fried", "food", "peanut",
+         "thali", "seafood"}
 
 
 @pytest.mark.parametrize("text", ["yes", "Yes!", "yes please", "ok", "confirm", "go ahead", "haan", "haan ji",
@@ -61,6 +63,23 @@ def test_constraints_only_get_stricter():
 )
 def test_ambiguity(text, has_context, ambiguous):
     assert looks_ambiguous(text, has_context, VOCAB) is ambiguous
+
+
+@pytest.mark.parametrize("text", ["jain food, gluten free", "a vegetarian dinner without dairy under 350",
+                                  "get me a light jain lunch", "something spicy, no peanuts", "veg dinner",
+                                  "hungry, gluten free", "kuch teekha khana hai"])
+def test_limits_without_a_dish_leave_the_pick_to_genie(text):
+    assert not looks_ambiguous(text, False, VOCAB) and leaves_pick_to_genie(text, VOCAB)
+
+
+@pytest.mark.parametrize("text", [
+    "something nice", "food", "I'm hungry",  # nothing to go on
+    "chinese food, I am allergic to soy", "veg thali for lunch", "seafood dinner under 400",  # names what they want
+    "show me jain food options", "what jain food do you have", "suggest a light dinner",  # wants to look first
+    "I'm allergic to peanuts", "my usual lunch, gluten free", "cancel dinner, too spicy",  # not a new pick
+])
+def test_other_requests_do_not(text):
+    assert not leaves_pick_to_genie(text, VOCAB)
 
 
 def test_blank_env_values_fall_back_to_defaults(monkeypatch):

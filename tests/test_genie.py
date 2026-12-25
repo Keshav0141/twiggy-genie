@@ -24,7 +24,8 @@ class ScriptedLLM:
         self.calls = []
 
     async def stream(self, messages, tools, allow_tools):
-        self.calls.append({"allow_tools": allow_tools, "tools": [t["function"]["name"] for t in tools]})
+        self.calls.append({"allow_tools": allow_tools, "tools": [t["function"]["name"] for t in tools],
+                           "system": messages[0]["content"]})
         result = self.steps.pop(0)(messages) if self.steps else LLMResult(text="ok")
         if result.text:
             yield LLMEvent(text=result.text)
@@ -173,6 +174,19 @@ def test_vague_request_turns_tools_off(client, make_user, genie):
     assert llm.calls[0]["allow_tools"] is False
     _, _, _, llm = genie(h, "make it two", [say("Two of what?")])
     assert llm.calls[0]["allow_tools"] is False
+
+
+def test_limits_without_a_dish_tell_the_model_to_pick(client, make_user, genie):
+    h = make_user(diet="jain", allergens=["gluten"])
+    steps = [call("search_restaurants", {}), call_with("add_to_cart", first_dish_from_search),
+             call("preview_order"), say("Reply yes to order.")]
+    sid, _, _, llm = genie(h, "jain food, gluten free", steps)
+    assert "CLEAR ENOUGH TO ACT ON" in llm.calls[0]["system"] and llm.calls[0]["allow_tools"] is True
+    # With a dish in the cart, a limit may be about that dish: the model decides.
+    _, _, _, llm = genie(h, "something light", [say("ok")], session_id=sid)
+    assert "CLEAR ENOUGH" not in llm.calls[0]["system"]
+    _, _, _, llm = genie(make_user(), "something nice", [say("What are you in the mood for?")])
+    assert "TOO VAGUE" in llm.calls[0]["system"] and "CLEAR ENOUGH" not in llm.calls[0]["system"]
 
 
 def test_high_value_needs_two_yeses(client, make_user, genie):

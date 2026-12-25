@@ -4,6 +4,7 @@
 - did the user state extra limits in this conversation?            -> extract_constraints
 - does a dish break those limits?                                  -> constraint_violations
 - is the request too vague to act on?                              -> looks_ambiguous
+- or clear enough that asking back would be wrong?                 -> leaves_pick_to_genie
 
 The backend already enforces the *profile* (diet/allergens). These add limits stated in chat
 ("no peanuts", "under 300", "in 30 minutes") which can be stricter than the profile.
@@ -134,8 +135,16 @@ _FOOD_WORDS = {
     "egg", "paneer", "curry", "rice", "biryani", "dosa", "idli", "pizza", "noodles", "chinese", "south",
     "north", "indian", "healthy", "salad", "seafood", "street", "chaat", "drink", "coffee", "tea", "usual",
     "again", "repeat", "reorder", "light", "heavy", "cheap", "budget", "fast", "quick", "track", "cancel",
-    "cart", "status", "where", "khana", "bhook", "nashta",
+    "cart", "status", "where", "khana", "bhook", "nashta", "teekha", "halka",
 }
+# Asking for food without saying which.
+_REQUEST_WORDS = {"food", "eat", "hungry", "meal", "breakfast", "brunch", "lunch", "dinner", "snack", "something",
+                  "anything", "khana", "bhook", "nashta", "kuch"}
+# These narrow the choice, but are not a dish either.
+_TASTE_WORDS = {"spicy", "mild", "light", "heavy", "cheap", "quick", "fast", "veg", "nonveg", "teekha", "halka"}
+_NOT_A_DISH = _REQUEST_WORDS | _TASTE_WORDS | {"order", "jain", "vegetarian", "budget"}
+_WANTS_TO_BROWSE = re.compile(
+    r"\b(show|list|options?|choices|menu|which|whats?|suggest\w*|recommend\w*|do you have|(is|are) there)\b")
 _EDIT_INTENT = re.compile(r"\b(make it|swap|replace|remove|add|another|more|less|instead|change|same)\b", re.IGNORECASE)
 
 
@@ -147,10 +156,28 @@ def looks_ambiguous(text: str, has_context: bool, menu_vocab: set[str]) -> bool:
         return not has_context
     if has_context:
         return False
-    tokens = set(re.findall(r"[a-z]+", t))
-    tokens |= {w[:-1] for w in tokens if w.endswith("s")}
-    if tokens & (_FOOD_WORDS | menu_vocab):
+    if _words(t) & (_FOOD_WORDS | menu_vocab):
         return False
     if _MONEY.search(t) or _MINUTES.search(t):
         return False
     return True
+
+
+def leaves_pick_to_genie(text: str, menu_vocab: set[str]) -> bool:
+    """True when the user asks for food and gives limits or a taste, but names no dish or cuisine:
+    "jain food, gluten free", "something light". Any safe match is a right answer, so there is
+    nothing to ask. (A named dish or cuisine may be unavailable or unsafe: that is the model's call.)"""
+    t = (text or "").lower()
+    words = _words(t)
+    if not words & _REQUEST_WORDS or _WANTS_TO_BROWSE.search(t):
+        return False
+    limits = extract_constraints(t, Constraints())
+    avoided = {w for w in words if set(normalize_allergens([w])) & set(limits.allergens)}
+    if words & (_FOOD_WORDS | menu_vocab) - _NOT_A_DISH - avoided:
+        return False
+    return limits != Constraints() or bool(words & _TASTE_WORDS)
+
+
+def _words(text: str) -> set[str]:
+    words = set(re.findall(r"[a-z]+", text))
+    return words | {w[:-1] for w in words if w.endswith("s")}
