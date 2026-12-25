@@ -178,14 +178,20 @@ _NOT_A_DISH = _REQUEST_WORDS | _TASTE_WORDS | {"order", "jain", "vegetarian", "b
 _WANTS_TO_BROWSE = re.compile(
     r"\b(show|list|options?|choices|menu|which|whats?|suggest\w*|recommend\w*|do you have|(is|are) there)\b")
 _EDIT_INTENT = re.compile(r"\b(make it|swap|replace|remove|add|another|more|less|instead|change|same)\b", re.IGNORECASE)
+# These need something in the cart, even when they name a dish: "remove the paneer".
+_NEEDS_A_CART = re.compile(r"\b(swap|replace|remove|change)\b", re.IGNORECASE)
+# Not enough to add anything by themselves: "add it to my cart", "make it large".
+_NOTHING_TO_ADD = _NOT_A_DISH | {"cart", "track", "cancel", "status", "where", "large"}
 
 
 def looks_ambiguous(text: str, has_context: bool, menu_vocab: set[str]) -> bool:
     """True when the message names no food, cuisine, constraint or action we could act on.
-    Edits like "make it two" are only clear if there is something to edit."""
+    Edits like "make it two" are only clear if there is something to edit, but "add butter chicken"
+    is a fine first message."""
     t = (text or "").lower()
     if _EDIT_INTENT.search(t):
-        return not has_context
+        names_a_dish = _words(t) & ((_FOOD_WORDS | menu_vocab) - _NOTHING_TO_ADD)
+        return not has_context and (not names_a_dish or bool(_NEEDS_A_CART.search(t)))
     if has_context:
         return False
     if _words(t) & (_FOOD_WORDS | menu_vocab):

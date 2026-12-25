@@ -118,6 +118,19 @@ def test_ambiguity(text, has_context, ambiguous):
     assert looks_ambiguous(text, has_context, VOCAB) is ambiguous
 
 
+@pytest.mark.parametrize("text", ["add a paneer biryani to my cart", "add chicken curry", "less spicy biryani",
+                                  "biryani for 2 or more people", "dosa instead of rice today", "add my usual"])
+def test_edit_words_with_a_dish_are_a_clear_first_message(text):
+    assert not looks_ambiguous(text, False, VOCAB)
+
+
+@pytest.mark.parametrize("text", ["add it to my cart", "add something", "make it large", "one more", "remove the paneer",
+                                  "swap the biryani for dosa"])
+def test_edits_with_nothing_to_edit_still_ask(text):
+    vocab = VOCAB | {"large"}  # sizes are part of dish names, so they are in the real vocabulary
+    assert looks_ambiguous(text, False, vocab) and not looks_ambiguous(text, True, vocab)
+
+
 @pytest.mark.parametrize("text", ["jain food, gluten free", "a vegetarian dinner without dairy under 350",
                                   "get me a light jain lunch", "something spicy, no peanuts", "veg dinner",
                                   "hungry, gluten free", "kuch teekha khana hai"])

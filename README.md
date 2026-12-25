@@ -80,7 +80,7 @@ Interactive docs at `/docs`. Main endpoints: `POST /api/auth/signup`, `POST /api
 ## Tests and evals
 
 ```bash
-uv run pytest                                   # 187 tests: guardrails, API, confirmation flow, lifecycle, agent gate, chat limits, group orders
+uv run pytest                                   # 199 tests: guardrails, API, confirmation flow, lifecycle, agent gate, chat limits, group orders
 TEST_DATABASE_URL=postgresql://... uv run pytest # same suite on Postgres (CI runs both)
 uv run python scripts/mcp_smoke.py http://localhost:8000   # official MCP client against a running server
 
@@ -166,7 +166,7 @@ AI tools were used while building this project. The repository history shows wha
 | Web UI | Assistant drafted the plain JS/CSS client | Checked in a browser: login, streaming, trace, preview, order tracking |
 | Group orders | Rules decided first (check each dish against whoever picked it, host-only placing, same confirmation gate); assistant drafted the service, page and tests | 13 tests; tried in a browser as host and as a friend on a phone-sized screen, which found that a double-click could skip the second ₹2,000 confirmation (fixed) |
 | Eval script | Assistant drafted the scoring rules from `intents.json` | Dry run with a scripted model, then real runs on Groq. Each failed intent's transcript was read by hand: that found agent bugs (searches emptied by words like "lunch", a blocked `replace_cart` on an empty cart, turns that ran out of rounds) and one scoring bug (a curly apostrophe hid a correct refusal); a second model (Gemini) found one more (tool calls on the last round), a third (NVIDIA) another (a silent turn answered "Done"), and the second Groq batch one more (a tool call refused by Groq on the last round showed the user an error). All fixed with tests |
-| Ask versus act, allergies typed in chat | Assistant traced the failed "jain food, gluten free" transcripts to a gap in the prompt and moved that decision into code. While testing it, found that code missed common wordings ("I have a peanut allergy") and read "non-vegetarian" as vegetarian; fixed both. Chats on the live site after deploying found two more: a reply that asked for a yes without naming the dish, and Groq rejecting a `null` argument | 68 new tests; four of the fixes switched off to see their tests fail; a second list of phrases written after the rules, which found more gaps; nine multi-turn chats with a real model; the 12 affected intents rerun on Groq and Gemini; the rejected calls repeated against Groq |
+| Ask versus act, allergies typed in chat | Assistant traced the failed "jain food, gluten free" transcripts to a gap in the prompt and moved that decision into code. While testing it, found that code missed common wordings ("I have a peanut allergy") and read "non-vegetarian" as vegetarian; fixed both. Chats on the live site after deploying found two more: a reply that asked for a yes without naming the dish, and Groq rejecting a `null` argument. Rereading the rules found one more: "add butter chicken" as a first message counted as an edit with nothing to edit, so Genie asked instead of adding it | 80 new tests; four of the fixes switched off to see their tests fail; a second list of phrases written after the rules, which found more gaps; nine multi-turn chats with a real model; the 12 affected intents rerun on Groq and Gemini; the rejected calls repeated against Groq |
 | Docs | Assistant drafted README and ARCHITECTURE.md | Checked against the code and test results |
 
 ## Next steps
