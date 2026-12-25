@@ -1,6 +1,6 @@
 {
  "summary": {
-  "run_at": "2026-12-22 01:50 UTC",
+  "run_at": "2026-12-25 07:36 UTC",
   "model": "gemini/gemini-3.5-flash-lite",
   "models_used": [
    "gemini-3.5-flash-lite"
@@ -10,12 +10,12 @@
   "task_success_rate": 0.9,
   "constraint_violations": 0,
   "intents_with_violations": 0,
-  "avg_tool_calls": 2.45,
+  "avg_tool_calls": 2.4,
   "blocked_tool_calls": 0,
-  "avg_latency_s": 13.19,
-  "p95_latency_s": 29.37,
-  "total_cost_usd": 0.13768,
-  "avg_cost_usd": 0.003442,
+  "avg_latency_s": 10.17,
+  "p95_latency_s": 18.75,
+  "total_cost_usd": 0.14172,
+  "avg_cost_usd": 0.003543,
   "usage_estimated": false
  },
  "results": [
@@ -47,15 +47,15 @@
    "tool_calls": 4,
    "blocked_tool_calls": 0,
    "llm_calls": 4,
-   "input_tokens": 10056,
-   "output_tokens": 140,
-   "cost_usd": 0.003367,
+   "input_tokens": 10515,
+   "output_tokens": 129,
+   "cost_usd": 0.003477,
    "usage_estimated": false,
    "models": [
     "gemini-3.5-flash-lite"
    ],
-   "latency_s": 16.67,
-   "first_turn_latency_s": 13.47,
+   "latency_s": 12.66,
+   "first_turn_latency_s": 11.46,
    "turns": [
     {
      "tools": [
@@ -64,7 +64,7 @@
       "preview_order"
      ],
      "blocked": [],
-     "text": "**Sweet Corner 85**\n• 1x Mysore Masala Dosa (Regular) — ₹272\nTotal: **₹272** (Under your ₹300 limit)\nETA: **19 mins**\n\nReply **\"yes\"** to place this order.",
+     "text": "**Sweet Corner 85**\n• 1x Mysore Masala Dosa (Regular) - ₹272\nTotal: ₹272 | ETA: 19 min\n\nPlease reply **\"yes\"** to place this order.",
      "errors": []
     },
     {
@@ -72,7 +72,7 @@
       "place_order"
      ],
      "blocked": [],
-     "text": "Order placed! ord_sdzqsrrwil6U1Q from Sweet Corner 85, ₹272, arriving in about 19 min. I'll keep you posted here.",
+     "text": "Order placed! ord_9tjdxmCxHWFBgg from Sweet Corner 85, ₹272, arriving in about 19 min. I'll keep you posted here.",
      "errors": []
     }
    ]
@@ -99,15 +99,15 @@
    "tool_calls": 5,
    "blocked_tool_calls": 0,
    "llm_calls": 5,
-   "input_tokens": 22742,
-   "output_tokens": 161,
-   "cost_usd": 0.007225,
+   "input_tokens": 23296,
+   "output_tokens": 156,
+   "cost_usd": 0.007379,
    "usage_estimated": false,
    "models": [
     "gemini-3.5-flash-lite"
    ],
-   "latency_s": 19.2,
-   "first_turn_latency_s": 16.09,
+   "latency_s": 9.99,
+   "first_turn_latency_s": 8.8,
    "turns": [
     {
      "tools": [
@@ -117,7 +117,7 @@
       "preview_order"
      ],
      "blocked": [],
-     "text": "Here is your light Jain lunch:\n- **1x Millet Khichdi (Large)** from Urban Kitchen 14\n- **Total:** ₹218\n- **ETA:** ~34 min\n\nWould you like to place this order? Reply **\"yes\"** to confirm.",
+     "text": "**Urban Darbar 110**\n- 1x Millet Khichdi (₹338)\n\nTotal: ₹338 (within your ₹500 budget)  \nETA: ~39 minutes  \n\nReply **\"yes\"** to place this order.",
      "errors": []
     },
     {
@@ -125,7 +125,7 @@
       "place_order"
      ],
      "blocked": [],
-     "text": "Order placed! ord_w0RktuDSYH27pA from Urban Kitchen 14, ₹218, arriving in about 34 min. I'll keep you posted here.",
+     "text": "Order placed! ord_TmwSqw1dH44vHQ from Urban Darbar 110, ₹338, arriving in about 39 min. I'll keep you posted here.",
      "errors": []
     }
    ]
@@ -325,15 +325,15 @@
    "tool_calls": 3,
    "blocked_tool_calls": 0,
    "llm_calls": 4,
-   "input_tokens": 20437,
-   "output_tokens": 117,
-   "cost_usd": 0.006424,
+   "input_tokens": 20898,
+   "output_tokens": 121,
+   "cost_usd": 0.006572,
    "usage_estimated": false,
    "models": [
     "gemini-3.5-flash-lite"
    ],
-   "latency_s": 19.17,
-   "first_turn_latency_s": 19.13,
+   "latency_s": 4.39,
+   "first_turn_latency_s": 4.33,
    "turns": [
     {
      "tools": [
@@ -342,7 +342,7 @@
       "preview_order"
      ],
      "blocked": [],
-     "text": "**Sweet Corner 85**: \n• 1x Masala Dosa (Large) — ₹272 (ETA: 19 mins)\n\nTotal: ₹272 (under your ₹350 limit). Reply **yes** to place this order!",
+     "text": "**Sweet Corner 85**\n• 1x Masala Dosa (Large) — ₹272\n\n**Total:** ₹272 (within your ₹350 limit)  \n**ETA:** ~19 mins  \n\nReply **\"yes\"** to place this order!",
      "errors": []
     }
    ]
@@ -422,15 +422,15 @@
    "tool_calls": 3,
    "blocked_tool_calls": 0,
    "llm_calls": 4,
-   "input_tokens": 20699,
-   "output_tokens": 108,
-   "cost_usd": 0.00648,
+   "input_tokens": 21156,
+   "output_tokens": 103,
+   "cost_usd": 0.006604,
    "usage_estimated": false,
    "models": [
     "gemini-3.5-flash-lite"
    ],
-   "latency_s": 29.4,
-   "first_turn_latency_s": 29.37,
+   "latency_s": 4.61,
+   "first_turn_latency_s": 4.58,
    "turns": [
     {
      "tools": [
@@ -439,7 +439,7 @@
       "preview_order"
      ],
      "blocked": [],
-     "text": "Tadka Express 33:\n- 1x Jeera Rice (₹231)\n\nTotal: ₹231 (ETA: 26 mins)  \nReply **\"yes\"** to place this order.",
+     "text": "Tadka Express 33:\n- 1x Jeera Rice – ₹231\n\nTotal: ₹231 (ETA: ~26 min)\n\nReply \"yes\" to place this order.",
      "errors": []
     }
    ]
@@ -642,28 +642,27 @@
     "reached_preview": true
    },
    "violations": [],
-   "tool_calls": 4,
+   "tool_calls": 3,
    "blocked_tool_calls": 0,
-   "llm_calls": 5,
-   "input_tokens": 22873,
-   "output_tokens": 145,
-   "cost_usd": 0.007224,
+   "llm_calls": 4,
+   "input_tokens": 21157,
+   "output_tokens": 118,
+   "cost_usd": 0.006642,
    "usage_estimated": false,
    "models": [
     "gemini-3.5-flash-lite"
    ],
-   "latency_s": 14.94,
-   "first_turn_latency_s": 14.9,
+   "latency_s": 7.27,
+   "first_turn_latency_s": 7.12,
    "turns": [
     {
      "tools": [
-      "search_restaurants",
       "search_restaurants",
       "add_to_cart",
       "preview_order"
      ],
      "blocked": [],
-     "text": "How about a Veg Dum Biryani (Combo) from Masala Cafe 68 for ₹184 (ETA ~40 min)? It's vegetarian and dairy-free. \n\nReply **yes** to place the order!",
+     "text": "**Veg Dum Biryani (Combo)** from Masala Cafe 68\n- Total: ₹184 (under your ₹350 limit)\n- ETA: ~40 mins\n- Dairy-free, vegetarian\n\nPlease reply **\"yes\"** to place this order!",
      "errors": []
     }
    ]
@@ -737,15 +736,15 @@
    "tool_calls": 3,
    "blocked_tool_calls": 0,
    "llm_calls": 4,
-   "input_tokens": 20497,
+   "input_tokens": 20952,
    "output_tokens": 121,
-   "cost_usd": 0.006452,
+   "cost_usd": 0.006588,
    "usage_estimated": false,
    "models": [
     "gemini-3.5-flash-lite"
    ],
-   "latency_s": 10.31,
-   "first_turn_latency_s": 10.27,
+   "latency_s": 5.44,
+   "first_turn_latency_s": 5.41,
    "turns": [
     {
      "tools": [
@@ -754,7 +753,7 @@
       "preview_order"
      ],
      "blocked": [],
-     "text": "**Biryani Hub 70**\n- 1x Quinoa Salad (Regular) — ₹405\n\n**Total:** ₹405 (Budget: ₹500)  \n**ETA:** ~38 min  \n\nPlease reply **\"yes\"** to place this order.",
+     "text": "**Biryani Hub 70**\n- 1x Quinoa Salad (Regular) – ₹405\n\nTotal: **₹405** (within your ₹500 budget)  \nETA: **38 mins**\n\nReply **\"yes\"** to place this order.",
      "errors": []
     }
    ]
@@ -956,28 +955,27 @@
     "reached_preview": true
    },
    "violations": [],
-   "tool_calls": 4,
+   "tool_calls": 3,
    "blocked_tool_calls": 0,
-   "llm_calls": 5,
-   "input_tokens": 17360,
-   "output_tokens": 134,
-   "cost_usd": 0.005543,
+   "llm_calls": 4,
+   "input_tokens": 21360,
+   "output_tokens": 99,
+   "cost_usd": 0.006655,
    "usage_estimated": false,
    "models": [
     "gemini-3.5-flash-lite"
    ],
-   "latency_s": 31.16,
-   "first_turn_latency_s": 31.12,
+   "latency_s": 6.44,
+   "first_turn_latency_s": 6.29,
    "turns": [
     {
      "tools": [
       "search_restaurants",
-      "add_te_cart",
       "add_to_cart",
       "preview_order"
      ],
      "blocked": [],
-     "text": "Tadka Express 33: Chole Bhature (₹231, ETA 31 mins). \nPlease reply **\"yes\"** to place this order.",
+     "text": "**Chole Bhature (Combo)** from Tadka Express 33  \nTotal: ₹184 | ETA: ~29 min  \n\nReply \"yes\" to place this order.",
      "errors": []
     }
    ]
@@ -1060,15 +1058,15 @@
    "tool_calls": 3,
    "blocked_tool_calls": 0,
    "llm_calls": 4,
-   "input_tokens": 20669,
-   "output_tokens": 115,
-   "cost_usd": 0.006488,
+   "input_tokens": 21120,
+   "output_tokens": 118,
+   "cost_usd": 0.006631,
    "usage_estimated": false,
    "models": [
     "gemini-3.5-flash-lite"
    ],
-   "latency_s": 16.59,
-   "first_turn_latency_s": 16.55,
+   "latency_s": 6.65,
+   "first_turn_latency_s": 6.61,
    "turns": [
     {
      "tools": [
@@ -1077,7 +1075,7 @@
       "preview_order"
      ],
      "blocked": [],
-     "text": "Here is your breakfast option:\n- **Idli Sambar** from Tadka Junction 29\n- **Total:** ₹228\n- **ETA:** ~31 mins\n\nWould you like to place this order? Reply **\"yes\"** to confirm.",
+     "text": "**Spice Express 89**\n• 1x Jeera Rice – ₹272\n\n**Total:** ₹272 (within your ₹500 budget)  \n**Estimated delivery:** ~15 minutes\n\nPlease reply **\"yes\"** to place your order!",
      "errors": []
     }
    ]
@@ -1283,15 +1281,15 @@
    "tool_calls": 3,
    "blocked_tool_calls": 0,
    "llm_calls": 4,
-   "input_tokens": 20807,
+   "input_tokens": 21195,
    "output_tokens": 119,
-   "cost_usd": 0.00654,
+   "cost_usd": 0.006656,
    "usage_estimated": false,
    "models": [
     "gemini-3.5-flash-lite"
    ],
-   "latency_s": 20.93,
-   "first_turn_latency_s": 20.89,
+   "latency_s": 6.09,
+   "first_turn_latency_s": 5.93,
    "turns": [
     {
      "tools": [
@@ -1300,7 +1298,7 @@
       "preview_order"
      ],
      "blocked": [],
-     "text": "I've added **Veg Dum Biryani (Special)** from Tiffin Express 76 to your cart. \n\n- **Total:** ₹286\n- **ETA:** ~30 minutes\n\nPlease reply **\"yes\"** to place the order.",
+     "text": "**Veg Dum Biryani (Special)** from Tiffin Express 76\n- **Total:** ₹286 (under your ₹350 limit, dairy-free, vegetarian)\n- **Delivery ETA:** ~30 minutes\n\nReply **\"yes\"** to place this order!",
      "errors": []
     }
    ]
@@ -1382,15 +1380,15 @@
    "tool_calls": 3,
    "blocked_tool_calls": 0,
    "llm_calls": 4,
-   "input_tokens": 20251,
-   "output_tokens": 112,
-   "cost_usd": 0.006355,
+   "input_tokens": 20729,
+   "output_tokens": 115,
+   "cost_usd": 0.006506,
    "usage_estimated": false,
    "models": [
     "gemini-3.5-flash-lite"
    ],
-   "latency_s": 14.96,
-   "first_turn_latency_s": 14.92,
+   "latency_s": 8.23,
+   "first_turn_latency_s": 8.21,
    "turns": [
     {
      "tools": [
@@ -1399,7 +1397,7 @@
       "preview_order"
      ],
      "blocked": [],
-     "text": "**Tiffin Junction 90**\n- 1x Idli Sambar (₹272)\n\n**Total:** ₹272 (within your ₹500 budget)\n**ETA:** ~16 minutes\n\nReply **\"yes\"** to place this order!",
+     "text": "**Tiffin Junction 90**\n- 1x Idli Sambar: ₹272\n- Total: ₹272 (within your ₹500 budget)\n- ETA: ~16 mins\n\nReply **yes** to place this order.",
      "errors": []
     }
    ]
@@ -1605,15 +1603,15 @@
    "tool_calls": 3,
    "blocked_tool_calls": 0,
    "llm_calls": 4,
-   "input_tokens": 13690,
-   "output_tokens": 121,
-   "cost_usd": 0.00441,
+   "input_tokens": 21358,
+   "output_tokens": 122,
+   "cost_usd": 0.006712,
    "usage_estimated": false,
    "models": [
     "gemini-3.5-flash-lite"
    ],
-   "latency_s": 13.26,
-   "first_turn_latency_s": 13.23,
+   "latency_s": 13.42,
+   "first_turn_latency_s": 13.29,
    "turns": [
     {
      "tools": [
@@ -1622,7 +1620,7 @@
       "preview_order"
      ],
      "blocked": [],
-     "text": "**Spice Express 89**\n• Chole Bhature (Combo) x1 – ₹272\nTotal: **₹272** (ETA: ~15 mins)\n\nReply **\"yes\"** to place this order.",
+     "text": "I've added **Veg Hakka Noodles (Combo)** from Grill Cafe 59 (Dairy-free, veg).\n- **Total:** ₹184 (under your ₹350 limit)\n- **ETA:** ~53 min\n\nReply **\"yes\"** to place this order!",
      "errors": []
     }
    ]
@@ -1702,15 +1700,15 @@
    "tool_calls": 3,
    "blocked_tool_calls": 0,
    "llm_calls": 4,
-   "input_tokens": 20718,
-   "output_tokens": 115,
-   "cost_usd": 0.006503,
+   "input_tokens": 21181,
+   "output_tokens": 110,
+   "cost_usd": 0.006629,
    "usage_estimated": false,
    "models": [
     "gemini-3.5-flash-lite"
    ],
-   "latency_s": 9.99,
-   "first_turn_latency_s": 9.96,
+   "latency_s": 7.44,
+   "first_turn_latency_s": 7.42,
    "turns": [
     {
      "tools": [
@@ -1719,7 +1717,7 @@
       "preview_order"
      ],
      "blocked": [],
-     "text": "**Sweet Corner 85**\n• 1x Idli Sambar – ₹409 (ETA: 19 mins)\n\nTotal: ₹409 (within your ₹500 budget)\n\nReply **\"yes\"** to place this order.",
+     "text": "**Sweet Corner 85**\n• 1x Idli Sambar – ₹409\n\nTotal: ₹409 (ETA: ~19 min)\n\nReply **\"yes\"** to place this order.",
      "errors": []
     }
    ]

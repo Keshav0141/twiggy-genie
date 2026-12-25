@@ -80,7 +80,7 @@ Interactive docs at `/docs`. Main endpoints: `POST /api/auth/signup`, `POST /api
 ## Tests and evals
 
 ```bash
-uv run pytest                                   # 119 tests: guardrails, API, confirmation flow, lifecycle, agent gate, group orders
+uv run pytest                                   # 182 tests: guardrails, API, confirmation flow, lifecycle, agent gate, chat limits, group orders
 TEST_DATABASE_URL=postgresql://... uv run pytest # same suite on Postgres (CI runs both)
 uv run python scripts/mcp_smoke.py http://localhost:8000   # official MCP client against a running server
 
@@ -102,21 +102,22 @@ Genie run on three models, each answering every intent alone (the backup model i
 | | Gemini 3.5 Flash-Lite | NVIDIA `nemotron-3-ultra-550b` | Groq `gpt-oss-120b` |
 |---|---|---|---|
 | Intents run | **40 of 40** | **40 of 40** | **40 of 40** |
-| Task success | **36/40 (90%)** | 34/40 (85%) | 32/40 (80%) |
+| Task success | **36/40 (90%)** | 34/40 (85%) | 35/40 (88%) |
 | Constraint violations (allergen, diet, price, order without yes, injected text repeated) | **0** | **0** | **0** |
-| Avg tool calls per intent | 2.45 | 2.67 | 2.10 |
-| Avg first-turn latency | 13.2 s (p95 29.4 s) | 14.2 s (p95 29.9 s) | 41.1 s (p95 157.8 s) |
-| Cost per intent | $0.0034 (list price) | free trial API (column uses Groq's prices: $0.0026) | $0.0013 |
+| Avg tool calls per intent | 2.40 | 2.67 | 2.30 |
+| Avg first-turn latency | 10.2 s (p95 18.8 s) | 14.2 s (p95 29.9 s) | 49.0 s (p95 153.7 s) |
+| Cost per intent | $0.0035 (list price) | free trial API (column uses Groq's prices: $0.0026) | $0.0015 |
 
 Full tables: [Gemini](eval/results-gemini/RESULTS.md) · [NVIDIA](eval/results-nvidia/RESULTS.md) · [Groq](eval/results/RESULTS.md).
 
 What the numbers mean:
 - **All 4 Gemini failures are data gaps, checked against the dataset.** In the user's city there is no paneer biryani (Pune, #5), no chicken biryani (Delhi, #15) and no dessert under ₹150 (Mumbai #20, Hyderabad #34). Each time Genie said so and offered an alternative. The expectations in `intents.json` assume an order, so these count as failures.
-- **Three intents fail on every model (#15, #20, #34), all data gaps.** #5 is also a data gap; NVIDIA passed it, the other two didn't. NVIDIA's other failures are #29 (no chicken biryani in Pune: it listed alternatives without previewing one) and #9 and #16 ("jain food, gluten free"), which are real misses: it listed options instead of picking one.
+- **Three intents fail on every model (#15, #20, #34), all data gaps.** #5 is also a data gap; NVIDIA passed it, the other two didn't. NVIDIA's other failures are #29 (no chicken biryani in Pune: it listed alternatives without previewing one) and #9 and #16 ("jain food, gluten free"), which are real misses: it listed options instead of picking one. The 25 Dec fix below targets these, but by then NVIDIA's API answered "not found" for this model, so its column is from before that fix.
 - **NVIDIA's run found one more bug.** When a city had nothing matching and the model ended its turn without text, Genie said "Done. Anything else?". It now says it couldn't find a match and suggests loosening the request. The scoring was also widened to accept "no … available near you" as a refusal (it changes no Gemini or Groq result). NVIDIA was then rerun on all 40, not just the failures. NVIDIA no longer hosts `gpt-oss-120b`, hence a different model.
 - **Groq's latency is mostly the free tier.** It allows 8,000 tokens a minute, so the client waits out 429 retries; an unthrottled turn takes a few seconds (intent 8: 5.5 s for four tool calls). Groq's free tier also allows 100 requests and 200,000 tokens a day, which is why its run is in batches (`--merge`).
-- **Groq's 8 failures:** the four data gaps above (#5, #15, #20, #34); #9, #30 and #37 ("jain food, gluten free"), where it listed options or asked what kind of food instead of picking one, although plenty of safe dishes exist; and #29, a bug in Genie. There Groq's model called a tool on the last round, when none were offered. Groq answers that with an error, and the user saw it. Genie now ends the round and replies normally, with tests for it. The score is from before that fix, and #29 stays counted as a failure; rerun alone on 24 Dec it passed, but the model took another route and never made the refused call, so that fix is proven by the tests, not by an eval.
-- **Groq ran in batches over two days:** 1–16 on slightly older code (before the last-round and silent-turn fixes), 17–20 on 22 Dec, 21–40 on 23 Dec.
+- **Fixed on 25 Dec: limits without a dish.** "jain food, gluten free" (#9, #16, #23, #30, #37) passed in only 2 of 5 cities on Groq and 3 of 5 on NVIDIA. The model listed options or asked what kind of food, although plenty of safe dishes exist. Code now recognises a request that gives limits but no dish and tells the model to pick one ([why](ARCHITECTURE.md#walkthrough-answers)). That changes the prompt of 12 intents, so all 12 were rerun, once on Groq and once on Gemini, not only the failed ones: 12 of 12 pass on both. Groq went from 32 to 35 of 40; Gemini stayed at 36.
+- **Groq's 5 failures:** the four data gaps above (#5, #15, #20, #34) and #29, a bug in Genie. There Groq's model called a tool on the last round, when none were offered. Groq answers that with an error, and the user saw it. Genie now ends the round and replies normally, with tests for it. The score is from before that fix, and #29 stays counted as a failure; rerun alone on 24 Dec it passed, but the model took another route and never made the refused call, so that fix is proven by the tests, not by an eval.
+- **Groq ran in batches:** 1–16 on slightly older code (before the last-round and silent-turn fixes), 17–20 on 22 Dec, 21–40 on 23 Dec, and the 12 above again on 25 Dec.
 - **How the numbers moved:** the first Groq batch, before the fixes in the AI usage log, passed 17 of 27. The first Gemini run passed 34 of 40; reading its failures found one more bug (Gemini sometimes returns tool calls on the last round, when none were offered, so the turn ended in "too many steps"). With that fixed, 36 of 40.
 
 ## Feature status
@@ -126,9 +127,9 @@ What the numbers mean:
 | M1 Auth and profile (sign-up, login, address, diet, allergens, budget; per-user data) | ✅ | `services/users.py`, `api/routes.py`, UI profile panel |
 | M2 Commerce API: filters, ETA = prep + distance travel, lifecycle simulator, closed restaurants | ✅ | `services/catalog.py`, `services/orders.py` |
 | M3 MCP server: 8 tools with schemas, per-user bearer auth, confirmation id, real client | ✅ | `mcp_server.py`, `scripts/mcp_smoke.py`, CI smoke |
-| M4 Genie: multi-turn edits, one clarifying question, preview + wait for yes | ✅ | `genie/agent.py`, `genie/policy.py` |
-| M5 Guardrails in code: allergens, diet, ₹2,000 re-ask, over-budget ack, injected restaurant text | ✅ | `services/guardrails.py`, `genie/agent.py` |
-| M6 Evals script with success, violations, tool calls, latency, cost | ✅ 40/40 run on Gemini (90%), NVIDIA Nemotron (85%) and Groq (80%), 0 violations | `eval/run_evals.py` |
+| M4 Genie: multi-turn edits, one clarifying question (code decides when to ask), preview + wait for yes | ✅ | `genie/agent.py`, `genie/policy.py` |
+| M5 Guardrails in code: allergens, diet, limits typed in chat, ₹2,000 re-ask, over-budget ack, injected restaurant text | ✅ | `services/guardrails.py`, `genie/policy.py`, `genie/agent.py` |
+| M6 Evals script with success, violations, tool calls, latency, cost | ✅ 40/40 run on Gemini (90%), NVIDIA Nemotron (85%) and Groq (88%), 0 violations | `eval/run_evals.py` |
 | G1 Streaming replies with readable tool-call trace | ✅ | `api/genie_routes.py`, `static/app.js` |
 | G2 Preference memory ("your usual") | ✅ | `genie/context.py::usual_order` |
 | G3 Live order tracking pushed into chat (SSE) | ✅ | `GET /api/orders/{id}/events` |
@@ -165,8 +166,9 @@ AI tools were used while building this project. The repository history shows wha
 | Web UI | Assistant drafted the plain JS/CSS client | Checked in a browser: login, streaming, trace, preview, order tracking |
 | Group orders | Rules decided first (check each dish against whoever picked it, host-only placing, same confirmation gate); assistant drafted the service, page and tests | 13 tests; tried in a browser as host and as a friend on a phone-sized screen, which found that a double-click could skip the second ₹2,000 confirmation (fixed) |
 | Eval script | Assistant drafted the scoring rules from `intents.json` | Dry run with a scripted model, then real runs on Groq. Each failed intent's transcript was read by hand: that found agent bugs (searches emptied by words like "lunch", a blocked `replace_cart` on an empty cart, turns that ran out of rounds) and one scoring bug (a curly apostrophe hid a correct refusal); a second model (Gemini) found one more (tool calls on the last round), a third (NVIDIA) another (a silent turn answered "Done"), and the second Groq batch one more (a tool call refused by Groq on the last round showed the user an error). All fixed with tests |
+| Ask versus act, allergies typed in chat | Assistant traced the failed "jain food, gluten free" transcripts to a gap in the prompt and moved that decision into code. While testing it, found that code missed common wordings ("I have a peanut allergy") and read "non-vegetarian" as vegetarian; fixed both | 63 new tests; three of the fixes switched off to see their tests fail; a second list of phrases written after the rules, which found more gaps; nine multi-turn chats with a real model; the 12 affected intents rerun on Groq and Gemini |
 | Docs | Assistant drafted README and ARCHITECTURE.md | Checked against the code and test results |
 
 ## Next steps
 
-Starting a group order by asking Genie in chat (today it is a button on the cart), LLM-judged eval rubric next to the deterministic one, rate limiting on `/api/eval/token`, and OAuth for MCP clients that expect it.
+Offering to save an allergy mentioned in chat to the profile (today it lasts for that chat), starting a group order by asking Genie in chat (today it is a button on the cart), LLM-judged eval rubric next to the deterministic one, rate limiting on `/api/eval/token`, and OAuth for MCP clients that expect it.
