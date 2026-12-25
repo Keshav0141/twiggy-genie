@@ -40,7 +40,10 @@ _ALLERGEN_ALIASES = {
     "egg": ["egg"], "eggs": ["egg"],
     "shellfish": ["shellfish"], "prawn": ["shellfish"], "prawns": ["shellfish"], "shrimp": ["shellfish"],
     "crab": ["shellfish"], "lobster": ["shellfish"], "seafood": ["shellfish"],
+    # Hindi words people type in Hinglish
+    "mungfali": ["peanut"], "kaju": ["tree_nut"], "badam": ["tree_nut"], "doodh": ["dairy"], "anda": ["egg"],
 }
+ALLERGEN_WORDS = tuple(_ALLERGEN_ALIASES)
 
 
 def normalize_diet(value: str) -> str:
@@ -58,7 +61,8 @@ def normalize_allergens(values: list[str] | None) -> list[str]:
         key = raw.strip().lower().replace("-", " ")
         if not key:
             continue
-        out.update(_ALLERGEN_ALIASES.get(key, _ALLERGEN_ALIASES.get(key.replace(" ", "_"), [key.replace(" ", "_")])))
+        tags = _ALLERGEN_ALIASES.get(key) or _ALLERGEN_ALIASES.get(key.removesuffix("s"))  # "cashews" -> "cashew"
+        out.update(tags or [key.replace(" ", "_")])
     return sorted(out)
 
 

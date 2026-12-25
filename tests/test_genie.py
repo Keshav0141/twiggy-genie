@@ -189,6 +189,22 @@ def test_limits_without_a_dish_tell_the_model_to_pick(client, make_user, genie):
     assert "TOO VAGUE" in llm.calls[0]["system"] and "CLEAR ENOUGH" not in llm.calls[0]["system"]
 
 
+def test_allergy_stated_after_filling_the_cart_blocks_the_preview(client, make_user, genie):
+    h = make_user(diet="veg", allergens=[])
+    menu = client.get("/api/restaurants/R007/menu", headers=h).json()["dishes"]
+    peanut = next(d for d in menu if "peanut" in d["allergens"] and d["allowed_for_you"])
+    sid, events, _, _ = genie(h, "a dessert from R007", [call("add_to_cart", {"dish_id": peanut["id"]}),
+                                                         call("preview_order"), say("Reply yes to order.")])
+    assert any(e["type"] == "preview" for e in events)
+
+    # The model ignores the allergy and asks for a yes again; code refuses to preview that cart.
+    _, events, text, _ = genie(h, "oh wait, I have a peanut allergy", [say("Reply yes to order.")], session_id=sid)
+    assert not any(e["type"] == "preview" for e in events)
+    assert "contains peanut" in text and "BLOCKED" not in text
+    genie(h, "yes", [say("Which dish should I swap it for?")], session_id=sid)
+    assert order_count(h, client) == 0
+
+
 def test_high_value_needs_two_yeses(client, make_user, genie):
     h = make_user(diet="nonveg", budget=400)
     steps = [call("search_restaurants", {}),

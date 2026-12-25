@@ -5,6 +5,7 @@ from app.genie.policy import (Constraints, extract_constraints, is_affirmative, 
 
 VOCAB = {"paneer", "biryani", "dosa", "dessert", "chinese", "prawn", "curry", "rice", "fried", "food", "peanut",
          "thali", "seafood"}
+NUTS = ["peanut", "tree_nut"]
 
 
 @pytest.mark.parametrize("text", ["yes", "Yes!", "yes please", "ok", "confirm", "go ahead", "haan", "haan ji",
@@ -39,6 +40,56 @@ def test_constraints_from_sample_intent():
 def test_constraints(text, expected):
     c = extract_constraints(text, Constraints())
     assert (c.diet, c.allergens, c.max_total) == expected
+
+
+@pytest.mark.parametrize("text,allergens", [
+    ("I have a peanut allergy", ["peanut"]),
+    ("I can\u2019t eat gluten", ["gluten"]),  # curly apostrophe, as phones type it
+    ("I don't eat eggs", ["egg"]),
+    ("I'm lactose intolerant", ["dairy"]),
+    ("no nuts, no soy", [*NUTS, "soy"]),
+    ("no nuts, soy or dairy please", ["dairy", *NUTS, "soy"]),
+    ("allergic to nuts, and also to prawns", [*NUTS, "shellfish"]),
+    ("I'm allergic to: soy, dairy", ["dairy", "soy"]),
+    ("I have a soy and gluten allergy", ["gluten", "soy"]),
+    ("dairy, gluten free", ["dairy", "gluten"]),
+    ("make sure it doesn't contain nuts", NUTS),
+    ("don't give me anything with egg", ["egg"]),
+    ("eggs are fine but not peanuts", ["peanut"]),
+    ("eggless please", ["egg"]),
+    ("no cashews", ["tree_nut"]),
+    ("I'm celiac", ["gluten"]),
+    ("vegan dinner", ["dairy", "egg"]),
+    ("mujhe peanut se allergy hai", ["peanut"]),
+    ("doodh bhi nahi", ["dairy"]),
+])
+def test_ways_to_rule_out_an_allergen(text, allergens):
+    assert extract_constraints(text, Constraints()).allergens == sorted(allergens)
+
+
+@pytest.mark.parametrize("text,allergens", [
+    ("I want peanut chikki", []),
+    ("peanuts are fine", []),
+    ("I'm not allergic to nuts", []),
+    ("I have no allergies, paneer please", []),
+    ("make the paneer less spicy", []),
+    ("kadai paneer, nut free", NUTS),
+    ("seafood, gluten free", ["gluten"]),
+    ("gluten free egg curry", ["gluten"]),
+    ("no nuts, paneer biryani please", NUTS),
+    ("egg fried rice, no peanuts", ["peanut"]),
+])
+def test_food_the_user_wants_is_not_ruled_out(text, allergens):
+    assert extract_constraints(text, Constraints()).allergens == sorted(allergens)
+
+
+@pytest.mark.parametrize("text,diet", [
+    ("non-vegetarian dinner under 300", None), ("I'm not a vegetarian", None), ("I'm non vegetarian", None),
+    ("non veg only please", None), ("not only veg", None), ("pure veg", "veg"), ("no non-veg", "veg"),
+    ("I'm a vegetarian", "veg"), ("I don't eat meat", "veg"), ("vegan dinner", "veg"), ("only veg please", "veg"),
+])
+def test_diet_stated_in_chat(text, diet):
+    assert extract_constraints(text, Constraints()).diet == diet
 
 
 def test_constraints_only_get_stricter():

@@ -148,11 +148,10 @@ class GenieTurn:
             self.state["high_value_acked"] = False
         if outcome.ok and name == "preview_order":
             p = outcome.data
-            limit = self.constraints.max_total
-            if limit and p["total"] > limit:
-                event.update(ok=False, data=None, error=(
-                    f"BLOCKED by Genie: preview total ₹{p['total']} is above the user's limit of ₹{limit}. "
-                    "Change the cart (fewer or cheaper items); do not show this preview."))
+            problems = await anyio.to_thread.run_sync(self._preview_problems, p)
+            if problems:
+                event.update(ok=False, data=None, problems=problems, error=(
+                    f"BLOCKED by Genie: {problems}. Change the cart to fit and preview again; do not show this one."))
                 self.metrics["blocked_tool_calls"] += 1
             else:
                 self.state["pending"] = {k: p[k] for k in (
@@ -182,10 +181,24 @@ class GenieTurn:
         c = self.constraints
         reasons = constraint_violations(dish, c)
         if c.max_eta_minutes and eta and eta > c.max_eta_minutes:
-            reasons.append(f"'{dish.name}' arrives in about {eta} min, over the user's {c.max_eta_minutes} min limit")
+            reasons.append(f"'{dish.name}' arrives in about {eta} min, over the {c.max_eta_minutes} min limit")
         if c.max_total and dish.price * int(args.get("quantity", 1)) > c.max_total:
-            reasons.append(f"'{dish.name}' costs more than the user's ₹{c.max_total} limit")
+            reasons.append(f"'{dish.name}' costs more than the ₹{c.max_total} limit")
         return "; ".join(reasons) or None
+
+    def _preview_problems(self, preview: dict) -> str:
+        """The whole cart against the limits from this chat. They can arrive after the cart was filled
+        ("oh, and I have a peanut allergy"), so checking each dish when it is added is not enough."""
+        c = self.constraints
+        reasons = []
+        for item in preview["items"]:
+            dish, _ = context.dish_check_info(self.user_id, item["dish_id"])
+            reasons += constraint_violations(dish, c)
+        if c.max_eta_minutes and preview["eta_minutes"] > c.max_eta_minutes:
+            reasons.append(f"it arrives in about {preview['eta_minutes']} min, over the {c.max_eta_minutes} min limit")
+        if c.max_total and preview["total"] > c.max_total:
+            reasons.append(f"the total of ₹{preview['total']} is above the ₹{c.max_total} limit")
+        return "; ".join(reasons)
 
     # -- the turn ----------------------------------------------------------------------------
 
@@ -351,7 +364,8 @@ class GenieTurn:
             if ev["ok"]:
                 yield {"type": "preview", "preview": ev["data"]}
             else:
-                extra = f"\n\n(I couldn't prepare the order preview: {ev['error']})"
+                extra = (f"\n\nThis cart isn't ready to order: {ev['problems']}. What should I change?" if ev.get("problems")
+                         else f"\n\n(I couldn't prepare the order preview: {ev['error']})")
                 final_text += extra
                 closing += extra
                 yield {"type": "token", "text": extra}

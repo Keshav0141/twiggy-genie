@@ -47,6 +47,7 @@ def test_allergen_aliases():
     assert normalize_allergens(["Peanuts", "milk", "prawns"]) == ["dairy", "peanut", "shellfish"]
     assert normalize_allergens(["nuts"]) == ["peanut", "tree_nut"]
     assert normalize_allergens(["tree nuts"]) == ["tree_nut"]
+    assert normalize_allergens(["cashews"]) == normalize_allergens(["kaju"]) == ["tree_nut"]
 
 
 def test_diet_aliases():

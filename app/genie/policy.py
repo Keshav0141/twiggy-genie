@@ -14,7 +14,8 @@ import re
 from dataclasses import dataclass, field
 
 from app.models import Dish
-from app.services.guardrails import DIET_ALLOWED_VEG_TYPES, dish_allergens, normalize_allergens
+from app.services.guardrails import (ALLERGEN_WORDS, DIET_ALLOWED_VEG_TYPES, KNOWN_ALLERGENS, dish_allergens,
+                                     normalize_allergens)
 
 # --- Confirmation -------------------------------------------------------------------------
 
@@ -71,11 +72,28 @@ class Constraints:
 
 
 _DIET_STRICTNESS = ["nonveg", "eggetarian", "veg", "jain"]
-_ALLERGEN_PHRASE = re.compile(
-    r"\b(?:no|without|allergic to|allergy to|avoid|free of|nothing with)\s+([a-z ,\-]+?)(?=$|[.!?;]|\b(?:and i|i am|i'm|please|under|below|within|in \d))",
-    re.IGNORECASE,
-)
-_FREE_SUFFIX = re.compile(r"\b(gluten|dairy|nut|peanut|soy|egg|lactose)[- ]free\b", re.IGNORECASE)
+_NOT = r"(?<!non )(?<!non-)(?<!not )(?<!not a )"
+_VEG = re.compile(_NOT + r"\b(?:vegetarian|veg only|only veg|pure veg)\b|"
+                  r"\b(?:i am veg|i'm veg|no meat|no non[- ]?veg|(?:don't|do not) eat (?:meat|non[- ]?veg))\b")
+_VEGAN = re.compile(_NOT + r"\bvegan\b")
+
+# How an allergen is ruled out in chat. A message is cut into pieces at commas, "and", "or"; a piece either
+# says so itself (NO_X, X_FREE) or is a bare allergen (JUST_X) in a list with one that does.
+_X = r"\b(" + "|".join(sorted(ALLERGEN_WORDS, key=len, reverse=True)) + ")"
+_FILLER = r"(?:(?:any|the|all|both|more|me|anything|food|dishes|with|that|has|have|contains?|containing)\s+)*"
+_PIECES = re.compile(r"[,.;!?&/+\n]|\b(?:and|or|nor|but|aur)\b")
+_NO_X = re.compile(
+    r"\b(?:no|not|zero|nothing|without|avoid|skip|hold|except|exclud(?:e|ing)|bina|free (?:of|from)|"
+    r"(?<!not )(?:allergic|allergy|allergies|intolerant|sensitive)(?: to| are|(?=\s*[:-]))|"
+    r"(?:\w+n't|cant|dont|doesnt|cannot|not|never) (?:eat|have|take|do|want|add|put|give|include|contain|use))"
+    r"(?:\s*[:-]\s*|\s+)" + _FILLER + _X + r"s?\b")
+_X_FREE = re.compile(_X + r"(?:s?less|s?[ -]+(?:free|allerg(?:y|ies|ic)|intoleran(?:t|ce)|sensitiv(?:e|ity)|"
+                     r"se allergy|(?:bhi )?(?:nahi|nahin|mat)))\b")
+_JUST_X = re.compile(
+    r"^(?:(?:i|i'm|im|am|have|a|an|my|any|the|also|to|all)\s+)*" + _X
+    + r"s?\b(?:\s+(?:please|pls|plz|too|products?|items?|under|below|within|in|for|i|at)\b.*)?$")
+# "seafood, gluten free" orders seafood, so these don't join a list that ends in "free".
+_ORDERED_BY_NAME = {"paneer", "cheese", "seafood", "prawn", "shrimp", "crab", "lobster"}
 _MONEY = re.compile(r"(?:under|below|less than|within|max(?:imum)?|upto|up to|budget(?: of)?|<)\s*(?:rs\.?|₹|inr)?\s*(\d{2,5})(?!\d|\s*(?:min|mins|minutes)\b)", re.IGNORECASE)
 _MINUTES = re.compile(r"(?:in|within|under|below)\s*(\d{1,3})\s*(?:min|mins|minutes)\b", re.IGNORECASE)
 
@@ -86,27 +104,40 @@ def _stricter(a: str | None, b: str | None) -> str | None:
     return a if _DIET_STRICTNESS.index(a) >= _DIET_STRICTNESS.index(b) else b
 
 
+def _avoided_allergens(t: str) -> list[str]:
+    """Allergens the message rules out: "no nuts, soy or dairy", "I have a peanut allergy", "I can't eat gluten"."""
+    words: list[str] = []
+    before: list[str] = []  # bare allergens so far, in case the list ends in "free" or "allergy"
+    in_list = False  # after "no nuts, ...": bare allergens that follow belong to it
+    for piece in filter(None, (p.strip(" -") for p in _PIECES.split(t))):
+        no_x, x_free, just_x = _NO_X.findall(piece), _X_FREE.findall(piece), _JUST_X.match(piece)
+        words += no_x + x_free + (before if x_free else [])
+        if just_x and in_list:
+            words.append(just_x[1])
+        before = [*before, just_x[1]] if just_x and just_x[1] not in _ORDERED_BY_NAME else []
+        in_list = bool(no_x) or (in_list and bool(just_x))
+    if re.search(r"\bco?eliac\b", t):
+        words.append("gluten")
+    return words
+
+
 def extract_constraints(text: str, current: Constraints) -> Constraints:
     """Accumulate limits from a user message. Limits only ever get stricter within a session."""
-    t = (text or "").lower()
+    t = (text or "").lower().replace("\u2019", "'")  # phones type a curly apostrophe
     c = Constraints(**current.to_dict())
 
+    vegan = bool(_VEGAN.search(t))
     diet = None
     if re.search(r"\bjain\b", t):
         diet = "jain"
-    elif re.search(r"\b(vegetarian|veg only|pure veg|i am veg|i'm veg|no meat|no non-?veg)\b", t):
+    elif vegan or _VEG.search(t):
         diet = "veg"
     elif re.search(r"\beggetarian\b", t):
         diet = "eggetarian"
     c.diet = _stricter(c.diet, diet)
 
-    words: list[str] = []
-    for m in _ALLERGEN_PHRASE.finditer(t):
-        words += [w.strip() for w in re.split(r",|\band\b|\bor\b", m.group(1)) if w.strip()]
-    words += [m.group(1) for m in _FREE_SUFFIX.finditer(t)]
-    known = {"peanut", "tree_nut", "dairy", "gluten", "soy", "egg", "shellfish"}
-    found = [a for a in normalize_allergens(words) if a in known]
-    c.allergens = sorted(set(c.allergens) | set(found))
+    words = _avoided_allergens(t) + (["dairy", "egg"] if vegan else [])
+    c.allergens = sorted(set(c.allergens) | set(normalize_allergens(words)) & set(KNOWN_ALLERGENS))
 
     money = [int(m.group(1)) for m in _MONEY.finditer(t)]
     if money:
@@ -121,9 +152,9 @@ def constraint_violations(dish: Dish, c: Constraints) -> list[str]:
     reasons = []
     if c.diet:
         if dish.veg_type not in DIET_ALLOWED_VEG_TYPES[c.diet] or (c.diet == "jain" and not dish.jain_friendly):
-            reasons.append(f"'{dish.name}' does not fit the {c.diet} diet the user asked for")
+            reasons.append(f"'{dish.name}' does not fit the {c.diet} diet asked for in this chat")
     for a in sorted(dish_allergens(dish) & set(c.allergens)):
-        reasons.append(f"'{dish.name}' contains {a}, which the user asked to avoid")
+        reasons.append(f"'{dish.name}' contains {a}, which was ruled out in this chat")
     return reasons
 
 
