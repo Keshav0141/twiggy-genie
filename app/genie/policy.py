@@ -5,6 +5,7 @@
 - does a dish break those limits?                                  -> constraint_violations
 - is the request too vague to act on?                              -> looks_ambiguous
 - or clear enough that asking back would be wrong?                 -> leaves_pick_to_genie
+- does it only change how many, so the dishes must stay?           -> only_changes_quantity
 
 The backend already enforces the *profile* (diet/allergens). These add limits stated in chat
 ("no peanuts", "under 300", "in 30 minutes") which can be stricter than the profile.
@@ -214,6 +215,23 @@ def leaves_pick_to_genie(text: str, menu_vocab: set[str]) -> bool:
     if words & (_FOOD_WORDS | menu_vocab) - _NOT_A_DISH - avoided:
         return False
     return limits != Constraints() or bool(words & _TASTE_WORDS)
+
+
+_NUMBER = r"(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)"
+_NEW_QUANTITY = re.compile(rf"\b(?:make|increase|reduce|change|set|update)\b.*\b{_NUMBER}\b|\b{_NUMBER} more\b|\bdouble\b")
+_QUANTITY_TALK = set("""make increase reduce change set update double more it that this them those these the a an to of from for
+    me us i we you can could please pls plz yes yeah ok okay but actually instead just only now also order quantity qty
+    plate plates portion portions piece pieces want need add get""".split())
+
+
+def only_changes_quantity(text: str, cart_dish_names: list[str]) -> bool:
+    """True for "make it two", "one more", "make the butter chicken 3": every word is about how many, or
+    names a dish already in the cart. Then the dishes themselves must not change."""
+    t = (text or "").lower()
+    if not cart_dish_names or not _NEW_QUANTITY.search(t):
+        return False
+    in_cart = _words(" ".join(cart_dish_names).lower())
+    return all(re.fullmatch(_NUMBER, w) or w in _QUANTITY_TALK or w in in_cart for w in re.findall(r"[a-z]+|\d+", t))
 
 
 def _words(text: str) -> set[str]:

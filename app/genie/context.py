@@ -9,7 +9,7 @@ from functools import lru_cache
 from sqlalchemy import select
 
 from app.db import session_scope
-from app.models import Cart, Dish, GroupOrder, Order, Restaurant, User
+from app.models import Cart, CartItem, Dish, GroupOrder, Order, Restaurant, User
 from app.services import catalog
 
 _FILLER = {"regular", "special", "combo", "half", "full", "plate", "with", "style", "house", "fresh"}
@@ -32,6 +32,14 @@ def cuisines() -> tuple[str, ...]:
     """Cuisines in the catalogue, so Genie only ever offers ones that exist."""
     with session_scope() as db:
         return tuple(sorted(c for (c,) in db.execute(select(Restaurant.cuisine).distinct()).all()))
+
+
+def cart_dishes(user_id: int) -> dict[str, str]:
+    """Dish id -> name for what is in the cart now."""
+    with session_scope() as db:
+        rows = db.execute(select(Dish.id, Dish.name).join(CartItem, CartItem.dish_id == Dish.id)
+                          .join(Cart, Cart.id == CartItem.cart_id).where(Cart.user_id == user_id))
+        return {dish_id: name for dish_id, name in rows}
 
 
 def cart_item_count(user_id: int) -> int:

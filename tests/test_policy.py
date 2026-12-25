@@ -1,7 +1,7 @@
 import pytest
 
 from app.genie.policy import (Constraints, extract_constraints, is_affirmative, leaves_pick_to_genie,
-                              looks_ambiguous)
+                              looks_ambiguous, only_changes_quantity)
 
 VOCAB = {"paneer", "biryani", "dosa", "dessert", "chinese", "prawn", "curry", "rice", "fried", "food", "peanut",
          "thali", "seafood"}
@@ -146,6 +146,19 @@ def test_limits_without_a_dish_leave_the_pick_to_genie(text):
 ])
 def test_other_requests_do_not(text):
     assert not leaves_pick_to_genie(text, VOCAB)
+
+
+@pytest.mark.parametrize("text", ["make it two", "yes but make it 3", "one more please", "double it", "make the paneer curry two",
+                                  "actually make that two instead of one", "add one more"])
+def test_quantity_only(text):
+    assert only_changes_quantity(text, ["Paneer Curry (Large)"]) and not only_changes_quantity(text, [])
+
+
+@pytest.mark.parametrize("text", ["make it two dosas", "make it two and less spicy", "make it chicken", "add one more dish",
+                                  "swap it for two dosas", "make it under 300", "remove one", "2", "clear my cart",
+                                  "I have a peanut allergy", "something cheaper"])
+def test_not_quantity_only(text):
+    assert not only_changes_quantity(text, ["Paneer Curry (Large)"])
 
 
 def test_blank_env_values_fall_back_to_defaults(monkeypatch):

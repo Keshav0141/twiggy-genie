@@ -26,7 +26,7 @@ from app.genie import context
 from app.genie.llm import ChatLLM, cost_usd
 from app.genie.mcp_client import TwiggyMCP, connect, to_llm_tools
 from app.genie.policy import (Constraints, constraint_violations, extract_constraints, is_affirmative,
-                              leaves_pick_to_genie, looks_ambiguous)
+                              leaves_pick_to_genie, looks_ambiguous, only_changes_quantity)
 
 MAX_LLM_ROUNDS = 6
 HISTORY_MESSAGES = 30
@@ -69,6 +69,9 @@ ASK_NOTE = """
 THIS REQUEST IS TOO VAGUE TO ACT ON: ask one short clarifying question (a dish, one of Twiggy's cuisines, or a mood like spicy or light) and do not call tools."""
 PICK_NOTE = """
 THIS REQUEST IS CLEAR ENOUGH TO ACT ON: the user gave their limits and left the dish to you. Do not ask what they feel like and do not list options. Search with their limits, pick one good match that suits the time of day, add it and call preview_order; they can still change it."""
+
+QUANTITY_NOTE = """
+THIS REQUEST ONLY CHANGES HOW MANY: keep the same dish from the same restaurant, set the new quantity with update_cart_item and call preview_order. If that goes over their budget, preview it anyway and say by how much. If one of their other limits stops it, say so and ask. Never swap the dish for a cheaper one."""
 
 
 def _compact(value: Any) -> Any:
@@ -125,6 +128,7 @@ class GenieTurn:
         self.history = history
         self.llm = llm
         self.asgi_app = asgi_app
+        self.keep_dishes: set[str] = set()  # dish ids that must stay when the user only changes how many
         self.metrics = {"tool_calls": 0, "llm_calls": 0, "input_tokens": 0, "output_tokens": 0,
                         "blocked_tool_calls": 0, "usage_estimated": False}
 
@@ -171,6 +175,12 @@ class GenieTurn:
     def _precheck(self, name: str, args: dict, user_text: str) -> str | None:
         if name in LLM_HIDDEN_TOOLS:
             return "orders are placed only after the user replies yes to a preview. Show the preview and ask."
+        if self.keep_dishes:
+            dish_id = str(args.get("dish_id", "")).strip().upper()
+            if (name == "clear_cart" or (name == "add_to_cart" and dish_id not in self.keep_dishes)
+                    or (name == "update_cart_item" and str(args.get("quantity")) == "0")):
+                return ("the user only changed how many. Keep the same dishes and set the quantity with "
+                        "update_cart_item. If a limit stops you, tell the user and ask.")
         if name == "cancel_order" and not re.search(r"\bcancel", user_text, re.IGNORECASE):
             return "only cancel an order when the user asks to cancel it."
         if name == "add_to_cart" and args.get("replace_cart"):
@@ -274,6 +284,9 @@ class GenieTurn:
         menu_vocab = set(context.menu_vocab())
         ambiguous = looks_ambiguous(user_text, bool(self.history) or cart_count > 0, menu_vocab)
         genie_picks = not ambiguous and cart_count == 0 and leaves_pick_to_genie(user_text, menu_vocab)
+        in_cart = await anyio.to_thread.run_sync(context.cart_dishes, self.user_id)
+        if only_changes_quantity(user_text, list(in_cart.values())):
+            self.keep_dishes = set(in_cart)
         usual = await anyio.to_thread.run_sync(context.usual_order, self.user_id)
         system = SYSTEM_PROMPT.format(
             profile=await anyio.to_thread.run_sync(context.profile_line, self.user_id),
@@ -281,7 +294,8 @@ class GenieTurn:
             usual=f"User's usual order: {usual}. Offer it if they ask for the usual or can't decide.\n" if usual else "",
             now=context.now_line(),
             cuisines=", ".join(context.cuisines()),
-            turn_note=ASK_NOTE if ambiguous else PICK_NOTE if genie_picks else "",
+            turn_note=ASK_NOTE if ambiguous else PICK_NOTE if genie_picks else
+            QUANTITY_NOTE if self.keep_dishes else "",
         )
         tools = to_llm_tools(mcp.tools, exclude=LLM_HIDDEN_TOOLS)  # the LLM adapts them per provider
         turn_msgs: list[dict] = [{"role": "user", "content": user_text}]

@@ -294,6 +294,20 @@ def test_order_events_stream(client, make_user):
         assert db.scalar(select(func.count()).select_from(Order).where(Order.id == oid)) == 1
 
 
+def test_changing_how_many_never_changes_the_dish(client, make_user, genie):
+    h = make_user(diet="veg", budget=100)  # two will be over budget, which tempts models to find something cheaper
+    sid, *_ = genie(h, "order something spicy under 300", ORDER_FLOW)
+    dish = client.get("/api/cart", headers=h).json()["items"][0]["dish_id"]
+    other = next(d for r in client.get("/api/restaurants", headers=h).json()["results"] for d in r["matching_dishes"]
+                 if d["id"] != dish)["id"]
+    genie(h, "make it two", [
+        call("update_cart_item", {"dish_id": dish, "quantity": 0}), call("clear_cart"),
+        call("add_to_cart", {"dish_id": other, "quantity": 2, "replace_cart": True}), say("Swapped.")], session_id=sid)
+    assert [(i["dish_id"], i["quantity"]) for i in client.get("/api/cart", headers=h).json()["items"]] == [(dish, 1)]
+    genie(h, "clear my cart", [call("clear_cart"), say("Cleared.")], session_id=sid)  # still fine when asked
+    assert client.get("/api/cart", headers=h).json()["items"] == []
+
+
 def test_replace_cart_on_empty_cart_is_not_blocked(client, make_user, genie):
     h = make_user(diet="nonveg")
     steps = [call("search_restaurants", {}),

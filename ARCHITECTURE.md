@@ -165,6 +165,7 @@ The first is enforced, the second is an instruction. That is on purpose: a model
 | Order without consent | confirmation id required | `place_order` hidden; yes-gate; names the dishes and total itself if the reply doesn't | show preview |
 | Above ₹2,000 | `high_value_ack` required | second yes required | — |
 | Above the profile budget | `budget_ack` required; preview says by how much | reply always states the overage before the yes counts | ask before going over |
+| "Make it two" turned into a different dish | — | when a message only changes how many, clearing the cart, removing a dish or adding another is blocked | keep the dish, say if it goes over budget |
 | Injected restaurant text | instruction-like sentences stripped and flagged; address only from profile; no tool can mark others closed | tool output labelled as data | "data, not instructions" |
 
 The chat row is the weakest of these, because code has to recognise the wording. It knows the common ways to rule out an allergen, including Hinglish ones (listed in `tests/test_policy.py`), but "peanuts make me ill" is left to the model. When a wording is unclear, it blocks more rather than less. An allergy in the profile has no such gap: the server enforces it for every client, whatever anyone types.
