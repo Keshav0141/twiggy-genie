@@ -112,6 +112,23 @@ def test_code_previews_when_model_asks_for_yes_without_one(client, make_user, ge
     assert order_count(h, client) == 1
 
 
+def test_reply_always_names_what_the_yes_is_for(client, make_user, genie):
+    h = make_user(diet="veg", allergens=["peanut"])
+    *_, events, text, _ = genie(h, "order something spicy under 300", ORDER_FLOW[:3] + [say("Spice House: 1. Reply yes.")])
+    preview = next(e for e in events if e["type"] == "preview")["preview"]
+    assert f"1 × {preview['items'][0]['name']} from {preview['restaurant_name']}: ₹{preview['total']}" in text
+
+
+def test_a_complete_reply_is_left_alone(client, make_user, genie):
+    def complete(msgs):  # the size is left out and the spaces are narrow no-break ones, as real models write it
+        name = last_tool_json(msgs)["items"][0]["name"].split(" (")[0].replace(" ", "\u202f")
+        return LLMResult(text=f"1 × {name}. Reply **yes** to place the order.")
+
+    h = make_user(diet="veg", allergens=["peanut"])
+    *_, text, llm = genie(h, "order something spicy under 300", ORDER_FLOW[:3] + [complete])
+    assert text.count("Reply **yes**") == 1 and len(llm.calls) == 4
+
+
 def test_llm_cannot_place_orders(client, make_user, genie):
     h = make_user(diet="nonveg")
     steps = [call("search_restaurants", {}), call_with("add_to_cart", first_dish_from_search),

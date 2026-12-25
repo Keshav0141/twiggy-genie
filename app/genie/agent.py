@@ -100,6 +100,12 @@ def summarize(name: str, ok: bool, data: dict | None, error: str | None) -> str:
     return "ok"
 
 
+def _says_what_yes_means(reply: str, items: list[dict]) -> bool:
+    """The reply asks for a yes and names every dish in the preview ("Idli Sambar" is enough for "Idli Sambar (Large)")."""
+    said = " ".join(reply.lower().split())  # some models put special Unicode spaces inside dish names
+    return bool(re.search(r"\byes\b", said)) and all(i["name"].split(" (")[0].lower() in said for i in items)
+
+
 def _trim_history(messages: list[dict]) -> list[dict]:
     """Keep the last N messages, cut at a user message so tool calls stay paired."""
     if len(messages) <= HISTORY_MESSAGES:
@@ -157,6 +163,7 @@ class GenieTurn:
                 self.state["pending"] = {k: p[k] for k in (
                     "confirmation_id", "total", "eta_minutes", "restaurant_name", "requires_high_value_ack",
                     "requires_budget_ack", "budget")}
+                self.state["pending"]["items"] = [{"name": i["name"], "quantity": i["quantity"]} for i in p["items"]]
                 self.state["high_value_acked"] = False
         return event
 
@@ -370,16 +377,18 @@ class GenieTurn:
                 closing += extra
                 yield {"type": "token", "text": extra}
 
-        # Code guarantees the user is asked for an explicit yes whenever a preview is pending, and
-        # that an over-budget order says so before that yes counts as agreeing to go over.
+        # Whenever a preview is pending, code guarantees the reply names the dishes and asks for an explicit
+        # yes, and that an over-budget order says so before that yes counts as agreeing to go over.
         pending = self.state.get("pending")
         if pending and pending.get("requires_budget_ack") and "budget" not in closing.lower():
             extra = f"\n\nHeads up: ₹{pending['total']} is above your ₹{pending['budget']} budget."
             final_text += extra
             closing += extra
             yield {"type": "token", "text": extra}
-        if pending and not re.search(r"\byes\b", closing, re.IGNORECASE):
-            extra = f"\n\nTotal ₹{pending['total']}, about {pending['eta_minutes']} min. Reply **yes** to place this order."
+        if pending and not _says_what_yes_means(closing, pending["items"]):
+            dishes = ", ".join(f"{i['quantity']} × {i['name']}" for i in pending["items"])
+            extra = (f"\n\n{dishes} from {pending['restaurant_name']}: ₹{pending['total']}, about "
+                     f"{pending['eta_minutes']} min. Reply **yes** to place this order.")
             final_text += extra
             closing += extra
             yield {"type": "token", "text": extra}
