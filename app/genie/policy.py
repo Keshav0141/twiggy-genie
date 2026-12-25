@@ -82,6 +82,7 @@ _VEGAN = re.compile(_NOT + r"\bvegan\b")
 _X = r"\b(" + "|".join(sorted(ALLERGEN_WORDS, key=len, reverse=True)) + ")"
 _FILLER = r"(?:(?:any|the|all|both|more|me|anything|food|dishes|with|that|has|have|contains?|containing)\s+)*"
 _PIECES = re.compile(r"[,.;!?&/+\n]|\b(?:and|or|nor|but|aur)\b")
+_NO_COMMA = re.compile("(" + _X + r"s?)\s+(?=" + _X + r"s?\b)")  # speech input types "peanuts soy and dairy"
 _NO_X = re.compile(
     r"\b(?:no|not|zero|nothing|without|avoid|skip|hold|except|exclud(?:e|ing)|bina|free (?:of|from)|"
     r"(?<!not )(?:allergic|allergy|allergies|intolerant|sensitive)(?: to| are|(?=\s*[:-]))|"
@@ -109,7 +110,7 @@ def _avoided_allergens(t: str) -> list[str]:
     words: list[str] = []
     before: list[str] = []  # bare allergens so far, in case the list ends in "free" or "allergy"
     in_list = False  # after "no nuts, ...": bare allergens that follow belong to it
-    for piece in filter(None, (p.strip(" -") for p in _PIECES.split(t))):
+    for piece in filter(None, (p.strip(" -") for p in _PIECES.split(_NO_COMMA.sub(r"\1, ", t)))):
         no_x, x_free, just_x = _NO_X.findall(piece), _X_FREE.findall(piece), _JUST_X.match(piece)
         words += no_x + x_free + (before if x_free else [])
         if just_x and in_list:

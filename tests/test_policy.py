@@ -62,6 +62,7 @@ def test_constraints(text, expected):
     ("vegan dinner", ["dairy", "egg"]),
     ("mujhe peanut se allergy hai", ["peanut"]),
     ("doodh bhi nahi", ["dairy"]),
+    ("i am allergic to peanuts soy and dairy", ["dairy", "peanut", "soy"]),  # speech input types no commas
 ])
 def test_ways_to_rule_out_an_allergen(text, allergens):
     assert extract_constraints(text, Constraints()).allergens == sorted(allergens)
@@ -78,6 +79,7 @@ def test_ways_to_rule_out_an_allergen(text, allergens):
     ("gluten free egg curry", ["gluten"]),
     ("no nuts, paneer biryani please", NUTS),
     ("egg fried rice, no peanuts", ["peanut"]),
+    ("no nuts paneer biryani", NUTS),
 ])
 def test_food_the_user_wants_is_not_ruled_out(text, allergens):
     assert extract_constraints(text, Constraints()).allergens == sorted(allergens)
