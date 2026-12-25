@@ -12,6 +12,7 @@ import httpx2
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
+sys.stdout.reconfigure(encoding="utf-8")  # Windows can't print "₹" to a file or pipe otherwise
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8077"
 
 
